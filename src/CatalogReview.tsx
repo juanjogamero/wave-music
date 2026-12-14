@@ -9,6 +9,10 @@ import { Loading, Empty } from './ui.tsx'
 import { OpenCatalog } from './OpenCatalog.tsx'
 import { PlayableCatalog } from './PlayableCatalog.tsx'
 import { findCatalogAudio } from './catalogAudio.ts'
+import { Rows } from './Music.tsx'
+import { audioResults } from './unified.ts'
+import { useDevice } from './device.ts'
+import type { Track } from './model.ts'
 
 // Channel publications are candidates, not verified recordings or album artwork.
 export function musicCandidates(items: Video[], query: string, versions = false) {
@@ -29,7 +33,9 @@ let sessionApiKey = ''
 let sessionSearchAccess = ''
 const searchGateway = (()=>{try{const u=new URL(import.meta.env.VITE_WAVE_SEARCH_URL||'');return u.protocol==='https:' && u.pathname==='/api/search' && !u.username && !u.password && !u.search && !u.hash?u.toString():''}catch{return ''}})()
 export function CatalogReview({ view = 'search', artistId = '', artistHint = '' }: { view?: string; artistId?: string; artistHint?: string }) {
-  const { query, search, s } = useWave()
+  const { query, search, s, p } = useWave()
+  const device=useDevice()
+  const [native,setNative]=useState<{query:string;tracks:Track[];loading:boolean}>({query:'',tracks:[],loading:false})
   const [rows, setRows] = useState<Video[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -78,6 +84,14 @@ export function CatalogReview({ view = 'search', artistId = '', artistHint = '' 
   const [spot, setSpot] = useState(0)
   const playerRef = useRef<HTMLElement>(null)
   useEffect(() => { setTab('Todo') }, [q])
+  useEffect(()=>{
+    if(personal||!searching||q.length<2||!s.available.audius)return
+    let active=true
+    setNative({query:q,tracks:[],loading:true})
+    const timer=window.setTimeout(()=>{api<{tracks:Track[]}>('catalog?'+new URLSearchParams({q,source:'Audius',full:'1'})).then(r=>{if(active)setNative({query:q,tracks:r.tracks||[],loading:false})}).catch(()=>{if(active)setNative({query:q,tracks:[],loading:false})})},1000)
+    return()=>{active=false;window.clearTimeout(timer)}
+  },[q,searching,s.available.audius])
+  useEffect(()=>{if(!personal&&p.playing)setSelected(undefined)},[p.playing])
   useEffect(() => {
     if(!selected)return
     playerRef.current?.scrollIntoView({block:'nearest'})
@@ -205,10 +219,16 @@ export function CatalogReview({ view = 'search', artistId = '', artistHint = '' 
   const play = (v: Video) => {
     if (v.embeddable === false) { setPlaybackError('Esta publicación no permite reproducción dentro de WAVE.'); return }
     setPlaybackError('')
+    if(!personal&&p.playing)p.stop()
     if(selected?.id!==v.id)setPlayerReady(false)
     setSelected(v)
   }
   const artistCards = [...new Map((q ? [...matches].reverse() : musicCandidates(rows, '').reverse()).map(v => [personal?v.artist:norm(artistLabel(v.artist)), v])).values()].reverse()
+  const exactArtistCards=personal?[]:artistCards.filter(v=>norm(artistLabel(v.artist))===norm(artistLabel(q)))
+  const nativeMatches=personal||native.query!==q||!searching?[]:audioResults(native.tracks,q,versions).filter(t=>{
+    const a=norm(t.artist),title=norm(t.title),key=norm(artistLabel(q)),words=key.split(' '),combined=(a+' '+title).split(' ')
+    return (device.explicit||!t.explicit)&&!s.prefs.blocks.includes(t.id)&&!s.prefs.blocks.includes(t.artist)&&(exactArtistCards.length?a===key:a===key||title===key||(combined.length===words.length&&words.every(w=>combined.includes(w))))
+  })
   const displayArtist=(v:Video)=>personal?v.artist:artistLabel(v.artist)
   const displayTitle=(v:Video)=>personal?v.title:songLabel(v)
   const heroPool = matches.slice(0, 5)
@@ -232,10 +252,10 @@ export function CatalogReview({ view = 'search', artistId = '', artistHint = '' 
       <div className="rail">{videos.map(card)}</div>
     </section>
   )
-  const artistRail = (name: string) => artistCards.length > 0 && (
+  const artistRail = (name: string, cards=artistCards) => cards.length > 0 && (
     <section className="railWrap waveCatalogArtists" aria-label={name}>
       <div className="line"><h2>{name}</h2></div>
-      <div className="rail">{artistCards.slice(0, 18).map(v => (
+      <div className="rail">{cards.slice(0, 18).map(v => (
         <article className="card" key={v.artist}>
           <button className="waveArtistArt" aria-label={'Ver artista ' + displayArtist(v)} onClick={() => openArtist(v)}>{v.artistImage ? <img className="art" src={v.artistImage} alt="" loading="lazy" /> : <span className="art noArt"><UserRound /></span>}</button>
           <button className="one" onClick={() => openArtist(v)}>{displayArtist(v)}</button><small>Artista · YouTube</small>
@@ -291,11 +311,13 @@ export function CatalogReview({ view = 'search', artistId = '', artistHint = '' 
           <div className="waveSongRows">{artistTracks.slice(0,artistLimit).map((v,i) => <article className="waveSongRow" key={v.id}><button className="waveRowPlay" aria-label="Reproducir aquí" onClick={() => play(v)}><Play size={17} fill="currentColor"/><span>{i+1}</span></button><button className="waveSongCover" onClick={() => play(v)} aria-label={'Abrir ' + v.title}><img className="art" src={thumbnail(v)} alt="" loading="lazy"/></button><div className="waveSongText"><button className="one" title={v.title} onClick={() => play(v)}>{displayTitle(v)}</button><small>{v.date} · YouTube</small></div><small className="waveSongDate">{v.date}</small><a className="icon" aria-label={'Abrir en YouTube Music: ' + v.title} href={'https://music.youtube.com/watch?v=' + v.id} target="_blank" rel="noreferrer"><ExternalLink size={16}/></a></article>)}</div>
           {artistLimit < artistTracks.length && <button className="btn waveMore" onClick={() => setArtistLimit(n => n+30)}>Ver más canciones</button>}{!personal&&profile.id===artistId&&profile.next&&<button className="btn" disabled={profile.loading} onClick={()=>void moreArtist()}>Cargar más canciones</button>}
           {artistTracks.length > 0 && <section className="railWrap waveCatalogRail"><div className="line"><h2>Publicaciones del artista</h2></div><div className="rail">{artistTracks.slice(0,18).map(card)}</div></section>}
-          <section className="waveArtistAbout"><h2>Acerca del artista</h2><p>{artistLead?.artistDescription || 'Consulta el canal de YouTube para conocer al artista. WAVE muestra las publicaciones musicales disponibles en su índice.'}</p><small>La discografía por álbumes y los oyentes mensuales no están disponibles en este catálogo.</small></section>
+          <section className="waveArtistAbout"><h2>Acerca del artista</h2><p>{artistLead?.artistDescription || 'Consulta el canal de YouTube para conocer al artista. WAVE muestra las publicaciones musicales disponibles de este canal.'}</p><small>La discografía por álbumes y los oyentes mensuales no están disponibles en este catálogo.</small></section>
         </>}
+        {!personal&&searching&&q&&tab==='Todo'&&artistRail('Artista',exactArtistCards)}
         {(radar || (searching && q && (tab === 'Todo' || tab === 'Canciones'))) && <>
-          <div className="line waveCatalogSectionTitle"><h2>{radar ? 'Últimas publicaciones' : 'Canciones'}</h2><small>{matches.length} resultados</small></div>
-          {!matches.length && !liveBusy && <Empty text="No hay coincidencias reproducibles para esta búsqueda." />}
+          <div className="line waveCatalogSectionTitle"><h2>{radar ? 'Últimas publicaciones' : 'Canciones'}</h2><small>{matches.length+nativeMatches.length} resultados</small></div>
+          {!matches.length && !nativeMatches.length && !liveBusy && !(native.query===q&&native.loading) && <Empty text="No hay coincidencias reproducibles para esta búsqueda." />}
+          {nativeMatches.length>0&&<Rows tracks={nativeMatches} small/>}
           <div className="waveSongRows">{matches.slice(0, limit).map((v,i) => <article className="waveSongRow" key={v.id}>
             <button className="waveRowPlay" aria-label="Reproducir aquí" title={'Reproducir ' + v.title} onClick={() => play(v)}><Play size={17} fill="currentColor"/><span>{i+1}</span></button>
             <button className="waveSongCover" onClick={() => play(v)} aria-label={'Abrir ' + v.title}><img className="art" src={thumbnail(v)} alt={'Miniatura de ' + v.title} loading="lazy"/></button>
@@ -304,7 +326,7 @@ export function CatalogReview({ view = 'search', artistId = '', artistHint = '' 
           </article>)}</div>
           {matches.length > limit && <button className="btn waveMore" onClick={() => setLimit(n => n + 24)}>Mostrar más</button>}
         </>}
-        {searching && q && (tab === 'Todo' || tab === 'Artistas') && artistRail('Artistas')}
+        {searching && q && (tab === 'Artistas' || (tab === 'Todo' && !exactArtistCards.length)) && artistRail('Artistas')}
         
         {searching && q && tab === 'Playlists' && <Empty text="No hay listas de reproducción de YouTube indexadas. Tus listas se encuentran en Biblioteca." />}
         {personal && historyQuery === q && historyToken && <button className="btn" disabled={historyBusy || !key.trim()} onClick={() => void searchHistory(true)}>Cargar publicaciones más antiguas</button>}
