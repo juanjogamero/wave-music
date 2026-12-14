@@ -2,10 +2,16 @@ import { readFileSync, statSync } from 'node:fs'
 import { z } from 'zod'
 import type { Track } from '../src/model.ts'
 import { validLines, type Lyrics } from '../src/lyrics.ts'
+import { norm } from '../src/identity.ts'
 const schema = z.array(z.object({
   source: z.enum(['Audius','Archive','MusicBrainz','SoundCloud']),
   ref: z.string().min(1).max(200),
   trackId: z.string().min(1).max(250),
+  artist: z.string().min(1).max(300),
+  title: z.string().min(1).max(300),
+  version: z.string().min(1).max(200),
+  isrc: z.string().max(20).optional(),
+  territories: z.array(z.string().regex(/^[A-Z]{2}$/)).min(1).max(250),
   language: z.string().min(2).max(20),
   attribution: z.string().trim().min(1).max(300),
   rights: z.string().trim().min(1).max(500),
@@ -13,7 +19,7 @@ const schema = z.array(z.object({
   approved: z.literal(true),
   expiresAt: z.string().datetime(),
   duration: z.number().positive().max(86400),
-  lines: z.array(z.object({at:z.number(),text:z.string().max(500)})).min(1).max(1000),
+  lines: z.array(z.object({at:z.number(),text:z.string().max(500),words:z.array(z.object({at:z.number(),text:z.string().max(100)})).max(100).optional()})).min(1).max(1000),
 })).max(5000)
 export function makeLyricsRegistry(raw: unknown) {
   const entries = schema.parse(raw)
@@ -26,7 +32,9 @@ export function makeLyricsRegistry(raw: unknown) {
   }
   return (track: Track, now = Date.now()): Lyrics => {
     const e = map.get(track.source + ':' + track.id + ':' + track.ref)
-    if (!e || Date.parse(e.expiresAt) <= now || Math.abs(track.seconds-e.duration)>2)
+    if (!e || !e.territories.includes('ES') || Date.parse(e.expiresAt) <= now || Math.abs(track.seconds-e.duration)>2 ||
+      norm(e.artist)!==norm(track.artist) || norm(e.title)!==norm(track.title) || e.version!==track.version ||
+      (e.isrc || undefined)!==(track.isrc || undefined))
       return {status:'unavailable'}
     return {status:'available', language:e.language, attribution:e.attribution, rights:e.rights, lines:e.lines}
   }
