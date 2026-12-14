@@ -51,8 +51,7 @@ const route = () => location.hash.slice(1) || 'home'
 const nav = [
   ['home', 'Inicio', House],
   ['explore', 'Explorar', Compass],
-  ['catalog-review', 'Catálogo en revisión', Disc3],
-  ['radar', 'Novedades', Bell],
+    ['radar', 'Novedades', Bell],
   ['community', 'WAVE Connect', Users],
   ['party', 'WAVE Party', Radio],
   ['stats', 'Estadísticas', ChartNoAxesCombined],
@@ -91,7 +90,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     [section, id] = page.split('/')
   function search(q: string) {
     setQ(q)
-    go('search')
+    go(personal ? 'search' : section === 'catalog-review' ? 'catalog-review' : 'search')
   }
   useEffect(() => {
     const change = () => {
@@ -125,6 +124,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     load(true)
     err('')
     try {
+      if (personal) { setHot([]); return }
       if (!s.available.audius) {
         setHot([])
         err('Audius está desactivado.')
@@ -150,6 +150,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     void retry()
   }, [s.available.audius])
   useEffect(() => {
+    if (personal) return
     void api<Track[]>('radar')
       .then(setRadar)
       .catch(() => {})
@@ -224,7 +225,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     </>
   )
   const body = () => {
-    if (show('catalog-review') || (personal && (show('search') || show('explore') || show('youtube')))) return <CatalogReview />
+    if (show('catalog-review') || (personal && ['home', 'search', 'explore', 'youtube', 'radar'].includes(section))) return <CatalogReview />
     if (show('home')) return <Home />
     if (show('explore') || show('search') || show('youtube'))
       return <SearchPage explore={show('explore')} />
