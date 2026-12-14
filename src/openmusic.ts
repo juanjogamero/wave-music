@@ -45,8 +45,10 @@ export function openTrack(v:any): {track:Track;audio:string}|null {
   },audio:media.href}
 }
 export async function searchOpenMusic(term:string,offset=0,creatorOnly=false) {
+  // Openverse anonymous requests accept at most 20 results per page.
+  // The federated offset remains a page index in steps of 24.
   const params=new URLSearchParams({format:'json',source:'jamendo',category:'music',license:'by,cc0',
-    page_size:'24',page:String(Math.floor(offset/24)+1),[creatorOnly?'creator':'q']:term})
+    page_size:'20',page:String(Math.floor(offset/24)+1),[creatorOnly?'creator':'q']:term})
   const data=await remote('Openverse',base+'?'+params,300000)
   if(!Array.isArray(data.results))throw Error('Respuesta de catálogo no válida')
   const rows=data.results.map(openTrack).filter((x:any)=>!!x) as {track:Track;audio:string}[]
