@@ -52,7 +52,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
   const knownChannel = Object.entries(channels).find(([name,id]) => artistPage ? id === artistId : norm(name) === norm(q))
   const [sort, setSort] = useState('recent')
   const [artistLimit, setArtistLimit] = useState(10)
-  const openArtist = (v: Video) => { if (/^UC[\w-]{22}$/.test(v.channelId)) go('music-artist/' + v.channelId); else search(v.artist) }
+  const openArtist = (v: Video) => { if (/^UC[\w-]{22}$/.test(v.channelId) && (rows.some(x => x.channelId === v.channelId) || Object.values(channels).includes(v.channelId))) go('music-artist/' + v.channelId); else search(v.artist) }
   useEffect(() => { setArtistLimit(10); setSort('recent'); setSelected(undefined) }, [artistId])
   const [tab, setTab] = useState('Todo')
   const [spot, setSpot] = useState(0)
@@ -162,7 +162,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       <div className="line"><h2>{name}</h2></div>
       <div className="rail">{artistCards.slice(0, 18).map(v => (
         <article className="card" key={v.artist}>
-          <button className="waveArtistArt" aria-label={'Ver artista ' + v.artist} onClick={() => openArtist(v)}><img className="art" src={thumbnail(v)} alt="" loading="lazy" /></button>
+          <button className="waveArtistArt" aria-label={'Ver artista ' + v.artist} onClick={() => openArtist(v)}>{v.artistImage ? <img className="art" src={v.artistImage} alt="" loading="lazy" /> : <span className="art noArt"><UserRound /></span>}</button>
           <button className="one" onClick={() => openArtist(v)}>{v.artist}</button><small>Artista · YouTube</small>
         </article>
       ))}</div>
@@ -201,7 +201,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
           <div className="dots">{heroPool.map((v, i) => <button key={v.id} aria-label={'Destacado ' + (i+1)} aria-pressed={hero.id === v.id} onClick={() => setSpot(i)} />)}</div>
         </section>}
         {home && <>{rail('Descubre música', matches.filter(v => v.id !== hero?.id).slice(0, 18))}{artistRail('Artistas populares')}{rail('Últimas publicaciones', [...matches].sort((a,b) => b.date.localeCompare(a.date)).slice(0,18))}</>}
-        {explore && <><div className="chips">{artists.map(a => <button key={a} onClick={() => search(a)}>{a}</button>)}</div>{artistRail('Explora artistas')}{rail('Descubre música', matches.slice(0,18))}</>}
+        {explore && <><div className="chips">{artists.map(a => <button key={a} onClick={() => { const v = rows.find(v => v.artist === a); if (v) openArtist(v); else search(a) }}>{a}</button>)}</div>{artistRail('Explora artistas')}{rail('Descubre música', matches.slice(0,18))}</>}
         {searching && !q && <>{artistRail('Artistas populares')}{rail('Descubre música', matches.slice(0,18))}</>}
         {artistPage && <>
           {artistLead && <section className="waveArtistLatest"><div><h2>Último lanzamiento publicado</h2><p>{artistLead.title}</p><small>{artistLead.date}</small><button className="btn" onClick={() => play(artistLead)}><Play size={16}/> Escuchar</button></div><img className="art" src={thumbnail(artistLead)} alt={'Miniatura de ' + artistLead.title}/></section>}
