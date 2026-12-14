@@ -5,6 +5,7 @@ export const standard = {
   lessMotion: false,
   contrast: false,
   compactArt: false,
+  dataSaver: false,
   shortcuts: true,
   recentSearch: true,
   jumpBack: true,
