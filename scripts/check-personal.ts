@@ -117,15 +117,27 @@ try {
         },
       }),
     )
+    await page.route('https://audiomack.com/embed/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<html><body>Reproductor de prueba</body></html>' }),
+    )
     await page.goto(url + '#youtube/JC%20Reyes')
-    await expect(page.getByText(/Sin audio disponible/)).toBeVisible()
+    const open = page.getByRole('button', { name: /Abrir reproductor de JAQUEMATE/ })
+    await expect(open).toBeVisible()
     await expect(page.locator('iframe,.videoGrid')).toHaveCount(0)
-    await expect(page.getByText('Solo ficha QA')).toBeVisible({ timeout: 15000 })
-    await expect(page.getByRole('button', { name: 'Ocultar fichas externas' })).toBeVisible()
-    await page.getByRole('button', { name: 'Ocultar fichas externas' }).click()
+    await open.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.locator('iframe')).toHaveAttribute('src',
+      'https://audiomack.com/embed/theyounggypsy/song/jaquemate-9605370')
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    await expect(page.locator('iframe')).toHaveCount(0)
     await expect(page.getByText('Solo ficha QA')).toHaveCount(0)
     await page.getByRole('button', { name: 'Ver fichas externas' }).click()
-    await expect(page.getByText('Solo ficha QA')).toBeVisible()
+    await expect(page.getByText('Solo ficha QA')).toBeVisible({ timeout: 15000 })
+    await page.getByRole('button', { name: 'Ocultar fichas externas' }).click()
+    await expect(page.getByText('Solo ficha QA')).toHaveCount(0)
+    await page.goto(url + '#search/Yan%20Block')
+    await expect(page.getByRole('button', { name: /Abrir reproductor de YEYE/ })).toBeVisible()
+    await expect(page.locator('iframe')).toHaveCount(0)
     await expect(rows).toHaveCount(0)
     await expect
       .poll(() => page.locator('.content').evaluate((e) => e.scrollWidth - e.clientWidth))
