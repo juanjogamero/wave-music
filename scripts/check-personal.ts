@@ -149,7 +149,7 @@ try {
     await page.route('https://prod-1.storage.jamendo.com/**',r=>r.fulfill({body:tone,contentType:'audio/wav'}))
     await page.goto(url + '#search/Artista%20Libre%20QA')
     await expect(rows).toHaveCount(1)
-    await expect(rows.getByText('Tema libre QA')).toBeVisible()
+    await expect(rows.getByText('Tema libre QA',{exact:true})).toBeVisible()
     await page.locator('.rowTitle .coverBtn').click()
     await expect(page.locator('.now b')).toHaveText('Tema libre QA')
     await expect(page.locator('.primaryPlay').first()).toHaveAttribute('aria-label','Pausar')
