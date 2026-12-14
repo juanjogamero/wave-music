@@ -4,6 +4,8 @@ import { findEmbeddedSongs } from '../../src/EmbeddedSongs.tsx'
 describe('catálogo piloto Audiomack', () => {
   it('encuentra los siete resultados de Yan Block y cuatro de JC Reyes', () => {
     expect(findEmbeddedSongs('Yan Block')).toHaveLength(7)
+    expect(findEmbeddedSongs('yanblock')).toEqual(findEmbeddedSongs('Yan Block'))
+    expect(findEmbeddedSongs('jcreyes')).toEqual(findEmbeddedSongs('JC Reyes'))
     expect(findEmbeddedSongs('jc reyes')).toHaveLength(4)
     expect(findEmbeddedSongs('yan block 111').map((x) => x.title)).toEqual(['111'])
   })
