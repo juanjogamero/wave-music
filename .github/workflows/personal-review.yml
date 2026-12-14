@@ -32,7 +32,7 @@ jobs:
           BASE_PATH=/wave-music/ npm run build -- --mode personal
           node scripts/check-pages.ts
           node scripts/check-personal.ts
-          node scripts/check-open-live.ts # Prueba real con espera de cortesía ante HTTP 503
+          node scripts/check-open-live.ts # Verificación de catálogo y grabaciones de artista
           printf '{"revision":"%s","catalog":"partial"}\n' "$GITHUB_SHA" > dist/review-version.json
       - name: Guardar compilación verificada
         uses: actions/upload-artifact@v4
@@ -51,6 +51,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git diff --cached --quiet || git commit -m 'Publicar catálogo abierto mundial con fichas y portadas'
+          git diff --cached --quiet || git commit -m 'Publicar catálogo ampliado y acceso a audio disponible'
           git push origin HEAD:refs/heads/gh-pages
           echo "::notice::La rama estática se preparó; los pushes con GITHUB_TOKEN no activan por sí mismos GitHub Pages. Verificar despliegue y activar publicación desde una operación autorizada independiente."
