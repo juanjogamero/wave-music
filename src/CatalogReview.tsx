@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Play, Search, X, ExternalLink } from 'lucide-react'
+import { Play, Search, X, ExternalLink, ArrowLeft, UserRound } from 'lucide-react'
 import { loadIndex, selectVideos, variant, videoId, isVideo, type Video } from './youtube.ts'
 import { useWave } from './context.ts'
-import { api, personal } from './client.ts'
+import { api, personal, go } from './client.ts'
 import { norm } from './identity.ts'
 import channels from '../scripts/channels.json'
 import { Loading, Empty } from './ui.tsx'
@@ -22,7 +22,7 @@ export function musicCandidates(items: Video[], query: string, versions = false)
 }
 
 let sessionApiKey = ''
-export function CatalogReview({ view = 'search' }: { view?: string }) {
+export function CatalogReview({ view = 'search', artistId = '' }: { view?: string; artistId?: string }) {
   const { query, search, s } = useWave()
   const [rows, setRows] = useState<Video[]>([])
   const [error, setError] = useState('')
@@ -44,9 +44,16 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
   const [historyBusy, setHistoryBusy] = useState(false)
   const [selected, setSelected] = useState<Video>()
   const home = view === 'home', explore = view === 'explore', radar = view === 'radar'
-  const searching = !home && !explore && !radar
-  const q = searching ? query.trim() : ''
-  const knownChannel = Object.entries(channels).find(([name]) => norm(name) === norm(q))
+  const artistPage = view === 'artist'
+  const searching = !home && !explore && !radar && !artistPage
+  const ownRows = artistPage ? rows.filter(v => v.channelId === artistId) : []
+  const artistName = Object.entries(channels).find(([,id]) => id === artistId)?.[0] || ownRows[0]?.artist || ''
+  const q = artistPage ? artistName : searching ? query.trim() : ''
+  const knownChannel = Object.entries(channels).find(([name,id]) => artistPage ? id === artistId : norm(name) === norm(q))
+  const [sort, setSort] = useState('recent')
+  const [artistLimit, setArtistLimit] = useState(10)
+  const openArtist = (v: Video) => { if (/^UC[\w-]{22}$/.test(v.channelId)) go('music-artist/' + v.channelId); else search(v.artist) }
+  useEffect(() => { setArtistLimit(10); setSort('recent'); setSelected(undefined) }, [artistId])
   const [tab, setTab] = useState('Todo')
   const [spot, setSpot] = useState(0)
   const playerRef = useRef<HTMLElement>(null)
@@ -117,8 +124,10 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
   }, [retry])
   useEffect(() => { setLimit(24); setSelected(undefined) }, [q])
   useEffect(() => { setLimit(24) }, [versions])
-  const indexed = musicCandidates(rows, q, versions)
+  const indexed = artistPage ? musicCandidates(ownRows, '', versions) : musicCandidates(rows, q, versions)
   const matches = [...new Map([...indexed, ...(liveQuery === q ? liveRows.filter(v => versions || !variant(v)) : []), ...(historyQuery === q ? musicCandidates(historyRows, q, versions) : [])].map(v => [v.id, v])).values()]
+  const artistTracks = artistPage ? matches.filter(v => v.channelId === artistId).sort((a,b) => sort === 'oldest' ? a.date.localeCompare(b.date) : sort === 'title' ? a.title.localeCompare(b.title, 'es') : b.date.localeCompare(a.date)) : []
+  const artistLead = artistTracks.slice().sort((a,b) => b.date.localeCompare(a.date))[0]
   const artists = [...new Set(musicCandidates(rows, '').map(v => v.artist))].sort((a, b) => a.localeCompare(b))
   const direct = videoId(q)
   const thumbnail = (v: Video) => 'https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg'
@@ -139,7 +148,7 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
         <button className="roundPlay" aria-label="Reproducir aquí" title={'Reproducir ' + v.title} onClick={() => play(v)}><Play size={19} fill="currentColor" /></button>
       </div>
       <button className="one" title={v.title} onClick={() => play(v)}>{v.title}</button>
-      <button className="artist" onClick={() => search(v.artist)}>{v.artist}</button>
+      <button className="artist" onClick={() => openArtist(v)}>{v.artist}</button>
     </article>
   )
   const rail = (name: string, videos: Video[]) => videos.length > 0 && (
@@ -153,15 +162,15 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
       <div className="line"><h2>{name}</h2></div>
       <div className="rail">{artistCards.slice(0, 18).map(v => (
         <article className="card" key={v.artist}>
-          <button className="waveArtistArt" aria-label={'Buscar ' + v.artist} onClick={() => search(v.artist)}><img className="art" src={thumbnail(v)} alt="" loading="lazy" /></button>
-          <button className="one" onClick={() => search(v.artist)}>{v.artist}</button><small>Artista · YouTube</small>
+          <button className="waveArtistArt" aria-label={'Ver artista ' + v.artist} onClick={() => openArtist(v)}><img className="art" src={thumbnail(v)} alt="" loading="lazy" /></button>
+          <button className="one" onClick={() => openArtist(v)}>{v.artist}</button><small>Artista · YouTube</small>
         </article>
       ))}</div>
     </section>
   )
   return (
     <section className="waveCatalog">
-      {!home && <h1>{title}</h1>}
+      {!home && !artistPage && <h1>{title}</h1>}
       {searching && <>
         <label className="mobileSearch waveCatalogSearch"><Search size={20} /><input type="search" aria-label="Buscar en WAVE" placeholder="Canciones, artistas, álbumes…" value={query} onChange={e => search(e.target.value)} /></label>
         <div className="chips searchFilters">
@@ -169,6 +178,14 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
           {q && (personal ? !!key.trim() : s.available.youtube) && <button className="picked" disabled={liveBusy} onClick={() => void searchLive()}>{liveBusy ? 'Consultando YouTube…' : 'Buscar en la API de YouTube'}</button>}
         </div>
         {!!q && <div className="tabs" aria-label="Tipo de resultado">{['Todo', 'Canciones', 'Artistas', 'Álbumes', 'Playlists'].map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>}
+      </>}
+      {artistPage && <>
+        <button className="waveArtistBack" onClick={() => search(artistName)}><ArrowLeft size={18}/> Volver a buscar</button>
+        <header className="waveArtistHero">
+          {artistLead?.artistImage ? <img className="waveArtistPortrait" src={artistLead.artistImage} alt={artistName}/> : <div className="waveArtistPortrait waveArtistPlaceholder"><UserRound size={72}/></div>}
+          <div className="waveArtistIdentity"><span className="eyebrow">ARTISTA · YOUTUBE</span><h1>{artistName || 'Artista'}</h1><p>{artistTracks.length} publicaciones musicales disponibles</p>{artistLead && <small>Última publicación: {artistLead.date}</small>}</div>
+        </header>
+        <div className="waveArtistActions">{artistLead && <button className="btn accent" onClick={() => play(artistLead)}><Play size={20} fill="currentColor"/> Reproducir</button>}{/^UC[\w-]{22}$/.test(artistId) && <a className="btn outline" href={'https://www.youtube.com/channel/' + artistId} target="_blank" rel="noreferrer">Canal en YouTube <ExternalLink size={15}/></a>}<button className={versions ? 'btn accent' : 'btn'} aria-pressed={versions} onClick={() => setVersions(!versions)}>Versiones y remixes</button></div>
       </>}
       {home && <div className="chips"><button className="picked" onClick={() => setVersions(false)}>Todo</button><button onClick={() => search('')}>Música</button><button className={versions ? 'picked' : ''} onClick={() => setVersions(!versions)}>Remixes</button></div>}
       {selected && isVideo(selected.id) && <section ref={playerRef} className="waveCatalogPlayer stack" aria-label="Reproductor de YouTube"><div className="line"><div><h3>{selected.title}</h3><small>{selected.artist} · YouTube</small></div><button className="icon" aria-label="Cerrar reproductor" onClick={() => setSelected(undefined)}><X /></button></div><iframe title={'Reproductor oficial de ' + selected.title} src={'https://www.youtube-nocookie.com/embed/' + selected.id} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /><a className="btn" href={'https://music.youtube.com/watch?v=' + selected.id} target="_blank" rel="noreferrer">Abrir en YouTube Music <ExternalLink size={15}/></a></section>}
@@ -179,20 +196,29 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
       {loading && !matches.length ? <Loading /> : error && !matches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
         {home && hero && <section className="hero waveCatalogHero">
           <img className="heroBG" src={thumbnail(hero)} alt="" />
-          <div className="heroBody"><div className="eyebrow"><span className="dot"/> DESTACADO DEL DÍA</div><h1>{hero.title}</h1><button className="heroArtist" onClick={() => search(hero.artist)}>{hero.artist}</button><div className="heroActions"><button className="btn accent" onClick={() => play(hero)}><Play size={18} fill="currentColor"/> Reproducir</button></div></div>
+          <div className="heroBody"><div className="eyebrow"><span className="dot"/> DESTACADO DEL DÍA</div><h1>{hero.title}</h1><button className="heroArtist" onClick={() => openArtist(hero)}>{hero.artist}</button><div className="heroActions"><button className="btn accent" onClick={() => play(hero)}><Play size={18} fill="currentColor"/> Reproducir</button></div></div>
           <img className="art heroCover" src={thumbnail(hero)} alt={'Miniatura de ' + hero.title} />
           <div className="dots">{heroPool.map((v, i) => <button key={v.id} aria-label={'Destacado ' + (i+1)} aria-pressed={hero.id === v.id} onClick={() => setSpot(i)} />)}</div>
         </section>}
         {home && <>{rail('Descubre música', matches.filter(v => v.id !== hero?.id).slice(0, 18))}{artistRail('Artistas populares')}{rail('Últimas publicaciones', [...matches].sort((a,b) => b.date.localeCompare(a.date)).slice(0,18))}</>}
         {explore && <><div className="chips">{artists.map(a => <button key={a} onClick={() => search(a)}>{a}</button>)}</div>{artistRail('Explora artistas')}{rail('Descubre música', matches.slice(0,18))}</>}
         {searching && !q && <>{artistRail('Artistas populares')}{rail('Descubre música', matches.slice(0,18))}</>}
+        {artistPage && <>
+          {artistLead && <section className="waveArtistLatest"><div><h2>Último lanzamiento publicado</h2><p>{artistLead.title}</p><small>{artistLead.date}</small><button className="btn" onClick={() => play(artistLead)}><Play size={16}/> Escuchar</button></div><img className="art" src={thumbnail(artistLead)} alt={'Miniatura de ' + artistLead.title}/></section>}
+          <div className="line waveCatalogSectionTitle"><h2>Canciones</h2><label className="waveArtistSort"><span>Ordenar</span><select aria-label="Ordenar canciones del artista" value={sort} onChange={e => setSort(e.target.value)}><option value="recent">Más recientes</option><option value="oldest">Más antiguas</option><option value="title">Título A–Z</option></select></label></div>
+          {!artistTracks.length && <Empty text="No hay publicaciones indexadas de este canal."/>}
+          <div className="waveSongRows">{artistTracks.slice(0,artistLimit).map((v,i) => <article className="waveSongRow" key={v.id}><button className="waveRowPlay" aria-label="Reproducir aquí" onClick={() => play(v)}><Play size={17} fill="currentColor"/><span>{i+1}</span></button><button className="waveSongCover" onClick={() => play(v)} aria-label={'Abrir ' + v.title}><img className="art" src={thumbnail(v)} alt="" loading="lazy"/></button><div className="waveSongText"><button className="one" title={v.title} onClick={() => play(v)}>{v.title}</button><small>{v.date} · YouTube</small></div><small className="waveSongDate">{v.date}</small><a className="icon" aria-label={'Abrir en YouTube Music: ' + v.title} href={'https://music.youtube.com/watch?v=' + v.id} target="_blank" rel="noreferrer"><ExternalLink size={16}/></a></article>)}</div>
+          {artistLimit < artistTracks.length && <button className="btn waveMore" onClick={() => setArtistLimit(n => n+30)}>Ver más canciones</button>}
+          {artistTracks.length > 0 && <section className="railWrap waveCatalogRail"><div className="line"><h2>Publicaciones del artista</h2></div><div className="rail">{artistTracks.slice(0,18).map(card)}</div></section>}
+          <section className="waveArtistAbout"><h2>Acerca del artista</h2><p>{artistLead?.artistDescription || 'Consulta el canal de YouTube para conocer al artista. WAVE muestra las publicaciones musicales disponibles en su índice.'}</p><small>La discografía por álbumes y los oyentes mensuales no están disponibles en este catálogo.</small></section>
+        </>}
         {(radar || (searching && q && (tab === 'Todo' || tab === 'Canciones'))) && <>
           <div className="line waveCatalogSectionTitle"><h2>{radar ? 'Últimas publicaciones' : 'Canciones'}</h2><small>{matches.length} resultados</small></div>
           {!matches.length && <Empty text="No hay coincidencias en el catálogo parcial. Puedes ampliar la búsqueda con YouTube Data API." />}
           <div className="waveSongRows">{matches.slice(0, limit).map((v,i) => <article className="waveSongRow" key={v.id}>
             <button className="waveRowPlay" aria-label="Reproducir aquí" title={'Reproducir ' + v.title} onClick={() => play(v)}><Play size={17} fill="currentColor"/><span>{i+1}</span></button>
             <button className="waveSongCover" onClick={() => play(v)} aria-label={'Abrir ' + v.title}><img className="art" src={thumbnail(v)} alt={'Miniatura de ' + v.title} loading="lazy"/></button>
-            <div className="waveSongText"><button className="one" title={v.title} onClick={() => play(v)}>{v.title}</button><button className="artist" onClick={() => search(v.artist)}>{v.artist}</button></div>
+            <div className="waveSongText"><button className="one" title={v.title} onClick={() => play(v)}>{v.title}</button><button className="artist" onClick={() => openArtist(v)}>{v.artist}</button></div>
             <small className="waveSongDate">{v.date}</small><a className="icon" aria-label={'Abrir en YouTube Music: ' + v.title} href={'https://music.youtube.com/watch?v=' + v.id} target="_blank" rel="noreferrer"><ExternalLink size={16}/></a>
           </article>)}</div>
           {matches.length > limit && <button className="btn waveMore" onClick={() => setLimit(n => n + 24)}>Mostrar más</button>}
