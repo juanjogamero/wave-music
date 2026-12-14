@@ -575,7 +575,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
   const albums = [...new Map(tracks.filter((t) => t.album).map((t) => [t.album, t])).values()]
   return (
     <>
-      <h1>{audioOnly ? 'Solo audio' : explore ? 'Explorar' : 'Buscar'}</h1>
+      <h1>{explore ? 'Explorar' : 'Buscar'}</h1>
       <label className="mobileSearch">
         <Search />
         <input
@@ -633,7 +633,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
               </button>
             </Empty>
           ) : (
-            <Rows tracks={hot} />
+            <Rows tracks={audioOnly?hot.filter(t=>t.source==='Audius'&&ready(t)):hot} />
           )}
         </>
       ) : (
