@@ -1,5 +1,6 @@
 import { audioResults, asksVersion, nameMatches, searchMatches, type Reference } from './unified.ts'
 import channels from '../scripts/channels.json'
+import { EmbeddedSongs, findEmbeddedSongs } from './EmbeddedSongs.tsx'
 import { loadIndex, videoId } from './youtube.ts'
 import { Outside, mixes, mixName, Quick, SearchHistory } from './Extended.tsx'
 import { useDevice, rememberQuery } from './device.ts'
@@ -390,7 +391,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
     [profiles, profile] = useState<any[]>([])
   const [library, inLibrary] = useState(false),
     [versions, showVersions] = useState(false),
-    [details, showDetails] = useState(true),
+    [details, showDetails] = useState(false),
     [refs, setRefs] = useState<Reference[]>([]),
     [refStatus, describe] = useState(''),
     [more, nextPage] = useState(false),
@@ -417,7 +418,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
     group([])
     fail('')
     showVersions(asksVersion(q))
-    showDetails(true)
+    showDetails(false)
   }, [q])
   useEffect(() => {
     const id = videoId(q)
@@ -566,6 +567,8 @@ export function SearchPage({ explore }: { explore: boolean }) {
       !s.prefs.blocks.includes(t.id) &&
       !s.prefs.blocks.includes(t.artist),
   )
+  const embedded = personal && !library && !natural && page === 0 && device.explicit && !s.prefs.clean &&
+    !Object.values(custom).some(Boolean) ? findEmbeddedSongs(q, s.prefs.blocks) : []
   const matchingRefs = refs.filter(
     (t) =>
       (device.explicit || !t.explicit) &&
@@ -868,7 +871,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                   {tracks.length > 0 ? (
                     <Rows tracks={tracks} />
                   ) : (
-                    !busy && (
+                    !busy && !embedded.length && (
                       <Empty
                         text={
                           library
@@ -880,6 +883,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                       />
                     )
                   )}
+                  {embedded.length > 0 && <EmbeddedSongs key={q} songs={embedded} />}
                   {!library && !natural && (personal || s.available.musicbrainz) && (
                     <div className="referenceList">
                       <button
