@@ -107,7 +107,7 @@ export function loadIndex() {
       location.hostname === 'juanjogamero.github.io'
         ? fetchRows(
             'https://raw.githubusercontent.com/juanjogamero/wave-music/youtube-data/youtube.json',
-            3500,
+            10000,
           ).catch(local)
         : local()
     ).catch((err) => {
