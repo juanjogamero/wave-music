@@ -91,6 +91,16 @@ try {
         },
       }),
     )
+    const openTrack={id:'30fc05fb-b630-404c-8d63-70ee98ad77db',title:'Tema libre QA',creator:'Artista Libre QA',
+      provider:'jamendo',source:'jamendo',category:'music',mature:false,duration:60000,
+      license:'by',license_url:'https://creativecommons.org/licenses/by/3.0/',
+      foreign_landing_url:'https://www.jamendo.com/track/225617',creator_url:'https://www.jamendo.com/artist/342524/qa',
+      url:'https://prod-1.storage.jamendo.com/?trackid=225617&format=mp32'}
+    await page.route('https://api.openverse.org/v1/audio/**', route=>{
+      const u=new URL(route.request().url())
+      return route.fulfill({json:u.pathname.includes(openTrack.id)?openTrack:{
+        results:(u.searchParams.get('q')||u.searchParams.get('creator')||'').includes('Libre QA')?[openTrack]:[],page:1,page_count:1}})
+    })
     await page.goto(url + '#search/Artista%20QA')
     const rows = page.locator('.content .rowTitle')
     await expect(rows).toHaveCount(2)
@@ -117,56 +127,38 @@ try {
         },
       }),
     )
-    await page.route('https://audiomack.com/embed/**', (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<html><body>Reproductor de prueba</body></html>' }),
-    )
     await page.goto(url + '#youtube/JC%20Reyes')
-    const open = page.getByRole('button', { name: /Abrir reproductor de JAQUEMATE/ })
-    await expect(open).toBeVisible()
-    await expect(page.locator('iframe,.videoGrid')).toHaveCount(0)
-    await open.click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.locator('iframe')).toHaveAttribute('src',
-      'https://audiomack.com/embed/theyounggypsy/song/jaquemate-9605370')
-    await page.getByRole('button', { name: 'Cerrar', exact: true }).click()
-    await expect(page.locator('iframe')).toHaveCount(0)
+    await expect(page.getByText('Sin audio disponible con estos filtros.',{exact:false})).toBeVisible()
+    await expect(page.locator('iframe,.embeddedSong')).toHaveCount(0)
     await expect(page.getByText('Solo ficha QA')).toHaveCount(0)
     await page.getByRole('button', { name: 'Ver fichas externas' }).click()
     await expect(page.getByText('Solo ficha QA')).toBeVisible({ timeout: 15000 })
     await page.getByRole('button', { name: 'Ocultar fichas externas' }).click()
     await expect(page.getByText('Solo ficha QA')).toHaveCount(0)
     await page.goto(url + '#search/yanblock')
-    await expect(page.getByRole('button', { name: /Abrir reproductor de YEYE/ })).toBeVisible()
-    const embedded=page.locator('.embeddedSong')
-    await expect(embedded).toHaveCount(7)
-    await expect(page.getByText('Artistas · fichas externas', {exact:true})).toHaveCount(0)
-    // Measure the actual row geometry: visibility alone missed the original vertical-text bug.
-    const metrics=await embedded.evaluateAll(rows=>rows.map(row=>{
-      const r=row.getBoundingClientRect(), parent=row.parentElement!.getBoundingClientRect()
-      const info=row.querySelector('.embeddedInfo')!.getBoundingClientRect()
-      const title=row.querySelector('.embeddedInfo b')!, artist=row.querySelector('.embeddedInfo small')!
-      const time=row.querySelector('.embeddedDuration')!.getBoundingClientRect()
-      const play=row.querySelector('.embeddedPlay')!.getBoundingClientRect()
-      return {row:r.width,parent:parent.width,height:r.height,info:info.width,
-        titleHeight:title.getBoundingClientRect().height,artistHeight:artist.getBoundingClientRect().height,
-        titleWhite:getComputedStyle(title).whiteSpace,artistWhite:getComputedStyle(artist).whiteSpace,
-        ordered:info.right<=time.left+1&&time.right<=play.left+1&&play.right<=r.right+1}
-    }))
-    for (const m of metrics) {
-      expect(m.row).toBeGreaterThanOrEqual(m.parent-2)
-      expect(m.height).toBeLessThan(80)
-      expect(m.info).toBeGreaterThan(70)
-      expect(m.titleHeight).toBeLessThan(25)
-      expect(m.artistHeight).toBeLessThan(23)
-      expect(m.titleWhite).toBe('nowrap')
-      expect(m.artistWhite).toBe('nowrap')
-      expect(m.ordered).toBe(true)
-    }
-    await expect(page.locator('iframe')).toHaveCount(0)
+    await expect(page.getByText('Sin audio disponible con estos filtros.',{exact:false})).toBeVisible()
+    await expect(page.locator('iframe,.embeddedSong')).toHaveCount(0)
     await expect(rows).toHaveCount(0)
-    await expect
-      .poll(() => page.locator('.content').evaluate((e) => e.scrollWidth - e.clientWidth))
-      .toBeLessThan(3)
+    // Synthetic, original 60-second audio proves native playback without an embed.
+    const sr=8000, n=60*sr, tone=Buffer.alloc(44+2*n)
+    tone.write('RIFF');tone.writeUInt32LE(36+2*n,4);tone.write('WAVEfmt ',8)
+    tone.writeUInt32LE(16,16);tone.writeUInt16LE(1,20);tone.writeUInt16LE(1,22)
+    tone.writeUInt32LE(sr,24);tone.writeUInt32LE(sr*2,28);tone.writeUInt16LE(2,32);tone.writeUInt16LE(16,34)
+    tone.write('data',36);tone.writeUInt32LE(n*2,40)
+    for(let i=0;i<n;i++)tone.writeInt16LE(Math.round(600*Math.sin(2*Math.PI*440*i/sr)),44+2*i)
+    await page.route('https://prod-1.storage.jamendo.com/**',r=>r.fulfill({body:tone,contentType:'audio/wav'}))
+    await page.goto(url + '#search/Artista%20Libre%20QA')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.getByText('Tema libre QA')).toBeVisible()
+    await page.locator('.rowTitle .coverBtn').click()
+    await expect(page.locator('.now b')).toHaveText('Tema libre QA')
+    await expect(page.locator('.primaryPlay').first()).toHaveAttribute('aria-label','Pausar')
+    await expect(page.locator('.progress span').first()).not.toHaveText('0:00',{timeout:10000})
+    await expect(page.locator('iframe')).toHaveCount(0)
+    await page.locator('.nowDetail').click()
+    await expect(page.getByRole('link',{name:'Licencia CC',exact:true})).toBeVisible()
+    await page.getByRole('button',{name:'Minimizar'}).click()
+    await expect.poll(()=>page.locator('.content').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThan(3)
     await page.route('https://archive.org/advancedsearch.php**', (route) =>
       route.fulfill({ status: 403, body: '' }),
     )
