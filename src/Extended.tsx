@@ -137,6 +137,15 @@ export function Outside({
               <button className="subtle" onClick={() => onFind?.(x.artist + ' ' + x.title)}>
                 Buscar en Audius
               </button>
+              <a
+                href={
+                  'https://music.youtube.com/search?q=' + encodeURIComponent(x.artist + ' ' + x.title)
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                YouTube Music <ExternalLink size={15} />
+              </a>
               <a href={x.url} target="_blank" rel="noreferrer">
                 Apple Music <ExternalLink size={15} />
               </a>

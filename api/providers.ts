@@ -88,18 +88,27 @@ export async function youtube(q: string) {
         part: 'snippet',
         type: 'video',
         videoCategoryId: '10',
-        order: 'date',
-        maxResults: '8',
+        order: 'relevance',
+        regionCode: 'ES',
+        videoEmbeddable: 'true',
+        videoSyndicated: 'true',
+        maxResults: '24',
         q,
       }),
     1800000,
     { 'X-Goog-Api-Key': process.env.YOUTUBE_KEY },
   )
-  return data.items.map((x: any) => ({
-    title: x.snippet.title,
-    channel: x.snippet.channelTitle,
-    url: 'https://www.youtube.com/watch?v=' + encodeURIComponent(x.id.videoId),
-  }))
+  return data.items
+    .filter((x: any) => /^[a-zA-Z0-9_-]{11}$/.test(x.id?.videoId))
+    .map((x: any) => ({
+      id: x.id.videoId,
+      channelId: x.snippet.channelId,
+      artist: x.snippet.channelTitle,
+      date: x.snippet.publishedAt.slice(0, 10),
+      title: x.snippet.title,
+      channel: x.snippet.channelTitle,
+      url: 'https://www.youtube.com/watch?v=' + encodeURIComponent(x.id.videoId),
+    }))
 }
 // Never include SoundCloud in the routing table until the permitted use is confirmed.
 export const soundcloud = {

@@ -1,3 +1,5 @@
+import { Videos } from './YouTube.tsx'
+import { videoId } from './youtube.ts'
 import { Outside, mixes, mixName, Quick, SearchHistory } from './Extended.tsx'
 import { useDevice, rememberQuery } from './device.ts'
 import { personal } from './client.ts'
@@ -385,10 +387,9 @@ export function SearchPage({ explore }: { explore: boolean }) {
   const { s, query, search, hot, all, artist, edit, loading, retry, problem } = useWave()
   const [groups, group] = useState<any[]>([]),
     [profiles, profile] = useState<any[]>([])
-  const [source, setSource] = useState('Audius'),
+  const [source, setSource] = useState(personal ? 'Todo' : 'Audius'),
     [kind, setKind] = useState('Todo'),
     [data, set] = useState<Track[]>([]),
-    [videos, video] = useState<any[]>([]),
     [busy, wait] = useState(false),
     [error, fail] = useState(''),
     [page, turn] = useState(0),
@@ -404,24 +405,34 @@ export function SearchPage({ explore }: { explore: boolean }) {
     apply({})
     turn(0)
     set([])
-    video([])
     profile([])
     group([])
     fail('')
   }, [q, source])
   useEffect(() => {
-    if (!term || ['Biblioteca', 'Comercial', 'Archivo'].includes(source)) {
+    if (
+      !term ||
+      (personal && videoId(q)) ||
+      ['YouTube', 'Biblioteca', 'Comercial', 'Archivo'].includes(source)
+    ) {
       wait(false)
       return
     }
     let on = true
     wait(true)
     const id = setTimeout(() => {
-      api('catalog?' + new URLSearchParams({ q: term, offset: String(24 * page), source, full: '1' }))
+      api(
+        'catalog?' +
+          new URLSearchParams({
+            q: term,
+            offset: String(24 * page),
+            source: source === 'Todo' ? 'Audius' : source,
+            full: '1',
+          }),
+      )
         .then((x) => {
           if (on) {
             set(x.tracks)
-            video(x.videos || [])
             profile(x.artists || [])
             group(x.sets || [])
             fail('')
@@ -440,6 +451,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
     }
   }, [term, page, source, q])
   useEffect(() => {
+    if (videoId(q)) return
     if (!device.recentSearch || s.prefs.private || q.length < 2) return
     const timer = setTimeout(() => rememberQuery(q.slice(0, 150)), 1200)
     return () => clearTimeout(timer)
@@ -472,6 +484,35 @@ export function SearchPage({ explore }: { explore: boolean }) {
       {!q ? (
         <>
           <SearchHistory />
+          {personal && (
+            <section className="ytArtists">
+              <h2>Canales de YouTube</h2>
+              <div className="chips">
+                {[
+                  'JC Reyes',
+                  'Morad',
+                  'Quevedo',
+                  'Beny Jr',
+                  'Myke Towers',
+                  'Hades66',
+                  'Anuel AA',
+                  'Dellafuente',
+                  'RVFV',
+                  'Feid',
+                ].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => {
+                      go('youtube/' + encodeURIComponent(n))
+                    }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <p>Pega un enlace de YouTube Music o YouTube en el buscador para abrir el vídeo.</p>
+            </section>
+          )}
           <h2>Explorar todo</h2>
           <div className="genres discoverGrid">
             {[...mixes, 'Breakbeat', 'Afro House', 'Reggaetón', 'Flamenco', 'Mashup', 'Remix'].map(
@@ -510,6 +551,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
         <>
           <div className="chips">
             {[
+              ...(personal ? ['Todo', 'YouTube'] : []),
               'Audius',
               ...(personal ? ['Comercial', 'Archivo'] : []),
               'Biblioteca',
@@ -520,13 +562,16 @@ export function SearchPage({ explore }: { explore: boolean }) {
                 {k}
               </button>
             ))}
-            {!external && source !== 'YouTube' && (
+            {!external && source !== 'YouTube' && !videoId(q) && (
               <button onClick={() => tune(!rules)}>
                 <SlidersHorizontal size={15} /> Filtros
               </button>
             )}
           </div>
-          {!external && source !== 'YouTube' && (
+          {personal && source === 'Todo' && kind === 'Todo' && !videoId(q) && (
+            <Videos compact query={q} key={q} onMore={() => setSource('YouTube')} />
+          )}
+          {!external && source !== 'YouTube' && !videoId(q) && (
             <div className="tabs">
               {['Todo', 'Canciones', 'Artistas', 'Álbumes', 'Playlists'].map((k) => (
                 <button aria-pressed={k === kind} key={k} onClick={() => setKind(k)}>
@@ -535,7 +580,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
               ))}
             </div>
           )}
-          {!external && rules && (
+          {!external && !videoId(q) && source !== 'YouTube' && rules && (
             <div className="formgrid">
               {(
                 [
@@ -567,7 +612,9 @@ export function SearchPage({ explore }: { explore: boolean }) {
               </button>
             </div>
           )}
-          {external ? (
+          {source === 'YouTube' || (personal && videoId(q)) ? (
+            <Videos key={q} query={q} />
+          ) : external ? (
             <Outside
               key={source + q}
               q={q}
@@ -581,15 +628,6 @@ export function SearchPage({ explore }: { explore: boolean }) {
             <Loading />
           ) : error ? (
             <Empty text={error} />
-          ) : source === 'YouTube' ? (
-            <div className="stack">
-              <p>Vídeos publicados en YouTube · Enlaces externos</p>
-              {videos.map((v) => (
-                <a target="_blank" rel="noreferrer" key={v.url} href={v.url}>
-                  {v.title} · {v.channel} ↗
-                </a>
-              ))}
-            </div>
           ) : (
             <>
               {natural && <p className="subtle">Reglas activas · {Object.values(r).join(' · ')}</p>}
@@ -670,7 +708,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
               {['Todo', 'Canciones'].includes(kind) && (
                 <>
                   <div className="line">
-                    <h2>Resultados</h2>
+                    <h2>{source === 'Todo' ? 'Audius' : 'Resultados'}</h2>
                     {tracks.length > 0 && (
                       <button
                         className="subtle"
@@ -748,6 +786,24 @@ export function Collection({ page }: { page: string }) {
     }
   }, [page])
   const byIds = (ids: string[]) => ids.map((k) => all.find((t) => t.id === k)!).filter(Boolean)
+  if (personal && kind === 'youtube' && id) {
+    let name = ''
+    try {
+      name = decodeURIComponent(id).slice(0, 120)
+    } catch {
+      return <Empty text="Enlace incorrecto." />
+    }
+    return (
+      <>
+        <h1>{name}</h1>
+        <div className="chips">
+          <button onClick={() => search(name)}>Buscar en todas las fuentes</button>
+          <a href="#explore">Explorar</a>
+        </div>
+        <Videos key={name} query={name} />
+      </>
+    )
+  }
   if (personal && kind === 'open') return <Outside q="" />
   if (personal && kind === 'mix')
     return <GenrePage genre={mixes.find((g) => encodeURIComponent(g) === id) || 'Latin'} />

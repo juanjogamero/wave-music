@@ -71,3 +71,6 @@ Pasaron 41 pruebas Vitest en 4 archivos, incluidas 3 de la edición personal. Am
 ## Actualización de descubrimiento
 
 Pasaron 43 pruebas Vitest y las siete pruebas de Playwright de la edición con servidor en Chromium. El lanzador del sistema no tenía el ejecutable, se repitió con Chromium de @sparticuz. Para comprobar la edición de Pages ejecuta en Bash `BASE_PATH=/wave-music/ npm run build -- --mode personal && node scripts/check-pages.ts && node scripts/check-personal.ts` con Chromium de Playwright instalado o con CHROMIUM_PATH definido. Pasaron 390, 768 y 1440 píxeles con fuentes externas bloqueadas en la prueba de interfaz. No equivale a dispositivos físicos. El script comprueba persistencia de ajustes y anchura de las secciones.
+
+## Integración de YouTube
+Pasaron 46 pruebas Vitest y las siete pruebas Playwright del servidor. Se corrigió la navegación de Explorar hacia la lista completa. El índice inicial contiene 15 vídeos del canal JC REYES y una colaboración en el canal de Omar Montes. El test de la edición personal distingue ambos canales. Comprueba en 390, 768 y 1440 px que el diálogo de Jaque Mate inserta el ID correcto en un área mínima de 200 × 200 y retira el iframe al cerrar. Las peticiones externas se bloquean en este test. No acredita streaming, permisos regionales ni ausencia de anuncios.

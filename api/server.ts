@@ -75,11 +75,13 @@ const app = express(),
 if (env.TRUST_PROXY === '1') app.set('trust proxy', 1)
 app.use(
   helmet({
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     crossOriginResourcePolicy: { policy: 'same-site' },
     contentSecurityPolicy: {
       directives: {
         'default-src': ["'self'"],
-        'script-src': ["'self'"],
+        'script-src': ["'self'", 'https://www.youtube.com'],
+        'frame-src': ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
         'img-src': ["'self'", 'https:', 'data:', 'blob:'],
         'media-src': ["'self'", 'blob:', 'https:'],
         'connect-src': ["'self'", 'https:', 'wss:', 'ws://localhost:*', 'ws://127.0.0.1:*'],

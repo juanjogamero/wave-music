@@ -51,3 +51,6 @@ Consulta el apartado de edición personal en [DEPLOYMENT.md](DEPLOYMENT.md). El 
 
 ## Descubrimiento en la web
 En Explorar, selecciona un género para abrir su mix o entra en Música abierta. Al buscar un artista, Audius ofrece pistas y Comercial muestra enlaces de Apple Music. Archivo busca lanzamientos de Netlabels con licencia CC BY 4.0 declarada. Los interruptores de Configuración se aplican al momento en este dispositivo. El perfil y los modos se confirman con Guardar preferencias.
+
+## Buscar música en YouTube
+En [Explorar](https://juanjogamero.github.io/wave-music/#explore), abre [JC Reyes](https://juanjogamero.github.io/wave-music/#youtube/JC%20Reyes) u otro canal. La búsqueda general muestra una selección de vídeos antes de Audius. Pulsa Ver todos para ver el resto o para ocultar remixes identificados en el título. Puedes pegar enlaces de vídeo de YouTube Music en Buscar. El reproductor pertenece a YouTube y puede incluir anuncios. El catálogo indexado es parcial.

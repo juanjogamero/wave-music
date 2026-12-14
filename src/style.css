@@ -2180,3 +2180,112 @@ a.recordLink:hover {
     gap: 14px;
   }
 }
+.youtube,
+.ytArtists {
+  margin: 18px 0 25px;
+}
+.youtube .line {
+  margin: 8px 0 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.youtube h2 {
+  margin: 0;
+}
+.youtube h2 small {
+  font-size: 0.73em;
+  vertical-align: middle;
+}
+.youtube .actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.youtube small a {
+  text-decoration: underline;
+}
+.videoGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px 14px;
+  margin: 12px 0;
+}
+.videoGrid button {
+  min-width: 0;
+  text-align: left;
+  align-self: start;
+}
+.videoGrid b {
+  font-size: 14px;
+  line-height: 1.35;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.poster {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  width: 100%;
+  position: relative;
+  background: var(--hover);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 9px;
+}
+.poster img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.poster svg {
+  position: relative;
+  box-sizing: content-box;
+  padding: 10px;
+  border-radius: 50%;
+  background: #000a;
+  color: white;
+  transition: background 0.16s;
+}
+.videoGrid button:hover svg,
+.videoGrid button:focus-visible svg {
+  background: #bd1010;
+}
+.videoGrid small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.youtube dialog {
+  max-width: min(96vw, 810px);
+}
+.ytFrame iframe {
+  width: 100%;
+  min-height: 200px;
+  aspect-ratio: 16/9;
+  display: block;
+  border: 0;
+  background: #000;
+}
+.youtube .dialogBody h3 {
+  margin: 14px 0 4px;
+  overflow-wrap: anywhere;
+}
+@container (max-width:850px) {
+  .videoGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width:650px) {
+  .videoGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 10px;
+  }
+  .videoGrid b {
+    font-size: 13px;
+  }
+}

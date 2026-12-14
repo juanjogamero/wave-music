@@ -1,0 +1,39 @@
+name: Actualizar índice de YouTube
+on:
+  schedule:
+    - cron: '21 5 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/youtube.py','scripts/channels.json','.github/workflows/youtube.yml']
+permissions:
+  contents: write
+concurrency: youtube-index
+jobs:
+  index:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer publicaciones
+        env:
+          YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
+        run: python3 scripts/youtube.py
+      - name: Publicar solo el índice
+        run: |
+          set -eu
+          cp public/youtube.json "$RUNNER_TEMP/youtube.json"
+          git restore public/youtube.json
+          if git ls-remote --exit-code origin refs/heads/youtube-data; then
+            git fetch --depth=1 origin youtube-data
+            git switch -C youtube-data FETCH_HEAD
+          else
+            git switch --orphan youtube-data
+          fi
+          cp "$RUNNER_TEMP/youtube.json" youtube.json
+          git add youtube.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --cached --quiet || git commit -m 'Actualizar publicaciones de los canales de música'
+          git push origin HEAD:refs/heads/youtube-data

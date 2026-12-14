@@ -51,3 +51,8 @@ Corte 0.1.0, 14 de diciembre de 2026. **Probado** significa evidencia del criter
 - [x] Probar búsqueda por género, combinar consultas y separar resultados comerciales de la reproducción.
 - [x] Añadir preferencias de reproducción, ahorro de datos, accesibilidad e Inicio. Verificar persistencia y anchos.
 - [ ] Validar catálogo comercial completo, calidad adaptable, normalización, transiciones y reproducción en segundo plano en dispositivos físicos. Las funciones de mezcla se reservan al material autorizado.
+
+## YouTube
+- [x] Indexar publicaciones de canales y aceptar URL de vídeos de YouTube Music.
+- [ ] Validar búsqueda general con clave y servidor, verificar reproducción por territorios y catálogo de 500 referencias.
+- [ ] Revisar el canal de Bad Bunny, que no respondió en la primera lectura.

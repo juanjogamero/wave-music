@@ -20,7 +20,10 @@ const server = createServer(async (req, res) => {
     return
   }
   try {
-    const b = await readFile('dist/' + file)
+    let b = await readFile('dist/' + file)
+    // El índice de prueba mantiene el conjunto fijo de la versión y un reloj vigente.
+    if (file === 'youtube.json')
+      b = Buffer.from(JSON.stringify({ ...JSON.parse(b.toString()), updated: Date.now() / 1000 }))
     res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' }).end(b)
   } catch {
     res.writeHead(404).end()
@@ -53,6 +56,23 @@ try {
         .poll(() => page.locator('.content').evaluate((e) => e.scrollWidth - e.clientWidth))
         .toBeLessThan(3)
     }
+    await page.goto(url + '#explore')
+    await page.getByRole('button', { name: 'JC Reyes', exact: true }).click()
+    await expect(
+      page
+        .locator('.videoGrid button')
+        .filter({ has: page.locator('small', { hasText: /^JC REYES ·/ }) }),
+    ).toHaveCount(15)
+    await page.getByRole('button', { name: /JAQUE MATE/ }).click()
+    const frame = page.locator('dialog iframe')
+    await expect(frame).toHaveAttribute(
+      'src',
+      /^https:\/\/www\.youtube-nocookie\.com\/embed\/IsaBrMthhLI\?/,
+    )
+    expect((await frame.boundingBox())!.width).toBeGreaterThanOrEqual(200)
+    expect((await frame.boundingBox())!.height).toBeGreaterThanOrEqual(200)
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    await expect(frame).toHaveCount(0)
     expect(errors).toEqual([])
     await page.close()
     console.log('Interfaz personal comprobada a ' + width + ' px')

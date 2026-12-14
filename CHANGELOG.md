@@ -19,3 +19,6 @@ El propietario solicitó una URL pública de revisión. Se separó el código en
 ## 14 de diciembre de 2026 · Catálogo y ajustes
 
 Nuevos mixes por estilos, artistas, navegación por géneros, accesos recientes, orden y búsqueda de listas, 13 interruptores por navegador, segunda fuente de audio con licencia declarada y enlaces comerciales externos. Comprobaciones de regresión para Pages y para el adaptador de Internet Archive.
+
+## Canales y vídeo
+Se incorpora la API IFrame de YouTube y el índice de publicaciones por canal a la edición personal. La edición autenticada añade filtros de inserción y relevancia. La búsqueda admite enlaces directos de vídeos de YouTube Music.

@@ -25,3 +25,6 @@ El propietario solicitó una URL pública de revisión. Se separó el código en
 ## Descubrimiento en Pages
 
 Por petición del propietario se amplía Inicio con mixes, artistas y accesos personales. Ajustes del dispositivo se guardan automáticamente. Perfil, apariencia y modos conservan el formulario de guardado. Para mantener los datos existentes se usa la misma clave de biblioteca. Separación explícita de enlaces comerciales y transporte autorizado. El acceso a los archivos de Studio permanece local.
+
+## YouTube
+Se elige vídeo oficial visible y selección voluntaria frente al requisito inicial de audio sin anuncios. La integración es opcional, separada del reproductor de audio. No se certifica el catálogo comercial. El usuario pidió conectar Spotify o YouTube Music y priorizar publicaciones de artista.
