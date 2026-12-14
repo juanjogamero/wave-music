@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#141414"><title>WAVE Music · Revisión de catálogo</title><style>
+*{box-sizing:border-box}body{margin:0;background:#141414;color:#fafafa;font:16px system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:20px}header{display:flex;align-items:center;justify-content:space-between;gap:12px}a{color:#55e3a0}strong.brand{color:#55e3a0;font-size:22px}h1{font-size:30px;margin:24px 0 10px}p{color:#bdbdbd;line-height:1.5}input,button{font:inherit;border:0;border-radius:12px;padding:12px}input{width:100%;background:#272727;color:white}button{background:#2b2d2c;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}#live{background:#55e3a0;color:#101814;font-weight:650}form{display:flex;gap:8px;flex-wrap:wrap}form input{flex:1;min-width:180px}details{margin:16px 0}summary{cursor:pointer}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.track{background:#202020;border-radius:12px;padding:10px;display:grid;align-content:start;gap:8px;overflow-wrap:anywhere}.track img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#151515;border-radius:7px}.track a{text-decoration:none}.track b{color:#fff}.track small{color:#aaa}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.note{font-size:14px}#more{margin-top:16px;width:100%}#key{margin:8px 0} @media(max-width:400px){main{padding:16px}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body><main><header><strong class="brand">WAVE Music</strong><a href="./">Volver a WAVE</a></header><h1>Buscar música</h1><p>Vista de revisión independiente. Publicaciones musicales de YouTube, con sus miniaturas reales y enlaces oficiales. El índice es parcial; no son portadas de álbum verificadas ni audio integrado.</p><form id="search"><input id="q" type="search" aria-label="Canción o artista" placeholder="Canción o artista" value="JC Reyes"><button type="submit">Buscar</button></form><details><summary>Conectar YouTube Data API</summary><p class="note">Usa una clave propia de Google Cloud restringida a YouTube Data API v3 y al sitio autorizado. No se guarda. La búsqueda global consume cuota.</p><input id="key" type="password" autocomplete="off" placeholder="Clave de API de YouTube" aria-label="Clave de API de YouTube"><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a></details><div class="actions"><button id="live" disabled>Buscar en YouTube API</button><button id="variants" aria-pressed="false">Incluir remixes</button></div><p id="status" role="status">Cargando índice…</p><div id="grid"></div><button id="more" hidden>Mostrar más</button><p><a id="yt" target="_blank" rel="noreferrer">Buscar más en YouTube</a> · <a id="sp" target="_blank" rel="noreferrer">Abrir búsqueda en Spotify</a></p><p class="note">Spotify no está conectado a su API en esta revisión. La reproducción se abre en el servicio oficial correspondiente.</p></main><script>
+"use strict";
+const $=id=>document.getElementById(id), norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const version=v=>/\b(remix|bootleg|mashup|sped up|slowed|rework|edit)\b/i.test(v.title);
+let index=[], remote=[], liveTerm="", limit=24, variants=false, issue="", busy=false;
+const valid=v=>v&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&typeof v.title==="string"&&typeof v.artist==="string";
+function render(){
+ const q=$("q").value.trim(), words=norm(q).split(" ").filter(Boolean);
+ const base=index.filter(v=>valid(v)&&!(/\b(teaser|trailer|entrevista|behind the scenes|making of|vlog|shorts|ya disponible)\b/i.test(v.title))&&/\s[-–—]\s|\b(official audio|audio oficial|video oficial|official video|visualizer|lyric video)\b/i.test(v.title)&&words.every(w=>norm(v.artist+" "+v.title+" "+v.channel).includes(w)));
+ const rows=[...new Map([...(liveTerm===q?remote:[]),...base].filter(v=>valid(v)&&(variants||!version(v))).map(v=>[v.id,v])).values()];
+ $("grid").replaceChildren();
+ for(const v of rows.slice(0,limit)){
+  const card=document.createElement("article");card.className="track";
+  const a=document.createElement("a");a.href="https://www.youtube.com/watch?v="+v.id;a.target="_blank";a.rel="noreferrer";
+  const img=document.createElement("img");img.src="https://i.ytimg.com/vi/"+v.id+"/hqdefault.jpg";img.alt="Miniatura de "+v.title;img.loading="lazy";
+  const b=document.createElement("b");b.textContent=v.title;a.append(img,b);
+  const artist=document.createElement("button");artist.textContent=v.artist;artist.onclick=()=>{$("q").value=v.artist;limit=24;render()};
+  const small=document.createElement("small");small.textContent="YouTube · "+(v.date||"");
+  card.append(a,artist,small);$("grid").append(card);
+ }
+ $("status").textContent=rows.length+" publicaciones candidatas"+(issue?" · "+issue:"");
+ $("more").hidden=rows.length<=limit;$("live").disabled=busy||!q||!$("key").value.trim();
+ $("yt").href="https://www.youtube.com/results?search_query="+encodeURIComponent(q);
+ $("sp").href="https://open.spotify.com/search/"+encodeURIComponent(q);
+}
+$("search").onsubmit=e=>{e.preventDefault();limit=24;render()};$("q").oninput=()=>{limit=24;render()};$("key").oninput=render;
+$("variants").onclick=()=>{variants=!variants;$("variants").setAttribute("aria-pressed",String(variants));$("variants").textContent=variants?"Excluir remixes":"Incluir remixes";render()};
+$("more").onclick=()=>{limit+=24;render()};
+$("live").onclick=async()=>{if(busy)return;busy=true;const q=$("q").value.trim();issue="Consultando API…";render();try{
+ const p=new URLSearchParams({part:"snippet",type:"video",videoCategoryId:"10",regionCode:"ES",maxResults:"25",q,key:$("key").value.trim()});
+ const res=await fetch("https://www.googleapis.com/youtube/v3/search?"+p,{credentials:"omit",signal:AbortSignal.timeout(15000)});
+ if(!res.ok)throw Error();const data=await res.json();remote=(data.items||[]).map(x=>({id:x.id?.videoId,title:x.snippet?.title,artist:x.snippet?.channelTitle,date:x.snippet?.publishedAt?.slice(0,10)})).filter(valid);liveTerm=q;issue="Consulta real completada";
+ }catch{issue="API no disponible: comprueba clave, permisos y cuota";}finally{busy=false;render()}};
+(async()=>{for(const url of ["https://raw.githubusercontent.com/juanjogamero/wave-music/youtube-data/youtube.json","./youtube.json"]){try{const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(6000)});if(!r.ok)continue;const data=await r.json();if(!Array.isArray(data.items)||!Number.isFinite(data.updated)||data.updated*1000<Date.now()-29*86400000)continue;index=data.items.filter(valid);render();return}catch{}}issue="Índice no disponible o caducado";render()})();
+</script></body></html>
