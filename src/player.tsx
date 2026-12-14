@@ -28,7 +28,7 @@ import { Art, Icon, Empty } from './ui.tsx'
 export function useEngine(state: State, alert: (x: string) => void, refresh: () => void, hot: Track[]) {
   const device = useDevice()
   const allowed = (t: Track) => ready(t) && (device.explicit || !t.explicit)
-  const [audio] = useState(() => new Audio())
+  const [audio] = useState(() => { const a = new Audio(); a.preload = 'none'; return a })
   const [queue, setQueue] = useState<Track[]>([]),
     [index, setIndex] = useState(-1),
     [playing, setPlaying] = useState(false),
@@ -193,7 +193,7 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     else if (shuffle && delta === 1 && queue.length > 1)
       n = (index + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length
     if (n >= queue.length && auto && !repeat) {
-      if (device.autoplay) {
+      if (device.autoplay && !device.dataSaver) {
         const next = recommend(hot, state).filter((t) => allowed(t) && !queue.some((q) => q.id === t.id))
         if (next.length) {
           void start(next[0], [...queue, ...next], queue.length)
@@ -360,6 +360,7 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
 }
 export type Engine = ReturnType<typeof useEngine>
 export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: () => void }) {
+  const device = useDevice()
   const t = p.current,
     point = useRef([0, 0])
   const controls = (
@@ -497,7 +498,7 @@ export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: ()
       </footer>
       {p.full && (
         <section aria-label="Reproduciendo ahora" className="fullscreen">
-          <div className="wash" style={{ backgroundImage: 'url("' + encodeURI(t.cover || '') + '")' }} />
+          <div className="wash" style={{ backgroundImage: device.dataSaver ? 'none' : 'url("' + encodeURI(t.cover || '') + '")' }} />
           <div className="fullInner">
             <div className="line">
               <Icon title="Minimizar" onClick={() => p.setFull(false)}>
@@ -518,6 +519,7 @@ export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: ()
             </div>
             {slider}
             {controls}
+            <small>Solo audio · Calidad de origen{device.dataSaver ? ' · Ahorro de datos' : ''}</small>
             <div className="line">
               <a href={t.link} rel="noreferrer" target="_blank">
                 {t.source} ↗
