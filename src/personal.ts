@@ -1,8 +1,9 @@
 import { archive, commercial, releases, openRelease } from './catalog.ts'
 import { createAudius, resolve } from './audius.ts'
 import { defaults, type Track, type List } from './model.ts'
+import { searchCatalog } from './wave-catalog.ts'
 import type { Data } from './context.ts'
-const { audius, fullSearch, getSet, artistTracks } = createAudius(
+const { audius, fullSearch, getSet, artistTracks, artistProfile, artistReleases } = createAudius(
   (ns, id) => ns + '-' + id,
   () => ({}),
 )
@@ -50,6 +51,50 @@ export async function local(path: string, d?: any): Promise<any> {
     if (!t) throw Error('Vuelve a buscar la canción')
     if (!s.tracks.some((x) => x.id === k)) s.tracks.unshift(t)
     return t
+  }
+  if (op === 'v1') {
+    const [, entity, provider, ref, action] = route.split('/')
+    const offset = Number(params.get('offset') || 0)
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2000) throw Error('Página no válida')
+    if (entity === 'search') {
+      const term = (params.get('q') || '').trim()
+      if (term.length < 2 || term.length > 120) throw Error('Búsqueda no válida')
+      const result = await searchCatalog([{
+        name:'Audius',async search(term,offset) {
+          const [a,b]=await Promise.allSettled([fullSearch(term,offset),audius.search(term,offset)])
+          if(a.status==='rejected'&&b.status==='rejected') throw Error('Audius no responde')
+          const data=a.status==='fulfilled'?a.value:{tracks:[],artists:[],sets:[]}
+          const extra=b.status==='fulfilled'?b.value:[]
+          return {tracks:[...data.tracks,...extra],artists:data.artists.map(x=>({...x,source:'Audius' as const})),
+            releases:data.sets.map(x=>({...x,source:'Audius' as const})),
+            more:[data.tracks,data.artists,data.sets,extra].some(x=>x.length>=24),partial:a.status==='rejected'||b.status==='rejected'}
+        }
+      },{
+        name:'Archive',async search(term,offset) {
+          const albums=await releases(term,Math.floor(offset/24),4)
+          const results=await Promise.allSettled(albums.map(a=>openRelease(a.id)))
+          if(albums.length && results.every(r=>r.status==='rejected')) throw Error('Archivo no responde')
+          return {tracks:results.flatMap(r=>r.status==='fulfilled'?r.value:[]),more:albums.length>=4,
+            partial:results.some(r=>r.status==='rejected')}
+        }
+      }],term,offset,s.prefs.clean,s.prefs.blocks)
+      if(result.providers.every(x=>x.status==='error'))throw Error('No se pudo consultar el catálogo')
+      remember({tracks:result.recordings.flatMap(g=>g.alternatives)})
+      return result
+    }
+    if (entity === 'artists' && provider === 'Audius' && /^[\w-]{1,60}$/.test(ref || '')) {
+      if (action === 'tracks') {
+        const rows=await artistTracks(ref,offset)
+        return remember({tracks:rows,nextOffset:rows.length>=24?offset+24:null})
+      }
+      if (action === 'releases') {
+        const rows=await artistReleases(ref,offset)
+        return {releases:rows,nextOffset:rows.length>=24?offset+24:null}
+      }
+      if (!action) return {...await artistProfile(ref),source:'Audius',identity:'provider-scoped'}
+    }
+    if(entity==='recordings' && ref==='lyrics') return {status:'unavailable'}
+    throw Error('Esta función requiere el servidor privado')
   }
   if (op === 'state' || op === 'export') return s
   if (op === 'studio' && s.prefs.studio) return { authorized: true }
