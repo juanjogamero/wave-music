@@ -90,7 +90,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     [section, id] = page.split('/')
   function search(q: string) {
     setQ(q)
-    go(section === 'audio' && personal ? 'audio' : personal ? 'search' : section === 'catalog-review' ? 'catalog-review' : 'search')
+    go(section === 'audio' ? 'audio' : personal ? 'search' : section === 'catalog-review' ? 'catalog-review' : 'search')
   }
   useEffect(() => {
     const change = () => {
@@ -226,6 +226,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
   )
   const body = () => {
     if (personal && show('audio')) return <><p className="waveOpenNote">Audio de Audius y lanzamientos de Archive con licencia compatible. Reproduce las pistas disponibles con el reproductor de WAVE.</p><SearchPage explore={false} /></>
+    if (!personal && show('audio')) return <SearchPage explore={false} audioOnly />
     if (show('music-artist')) {
       let hint='';try{hint=decodeURIComponent(page.split('/')[2]||'').slice(0,120)}catch{}
       return <CatalogReview view="artist" artistId={id} artistHint={hint} />
