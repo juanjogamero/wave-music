@@ -125,7 +125,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
   useEffect(() => { setLimit(24); setSelected(undefined) }, [q])
   useEffect(() => { setLimit(24) }, [versions])
   const indexed = artistPage ? musicCandidates(ownRows, '', versions) : musicCandidates(rows, q, versions)
-  const matches = [...new Map([...indexed, ...(liveQuery === q ? liveRows.filter(v => versions || !variant(v)) : []), ...(historyQuery === q ? musicCandidates(historyRows, q, versions) : [])].map(v => [v.id, v])).values()]
+  const matches = [...new Map([...(historyQuery === q ? musicCandidates(historyRows, q, versions) : []), ...(liveQuery === q ? liveRows.filter(v => versions || !variant(v)) : []), ...indexed].map(v => [v.id, v])).values()]
   const artistTracks = artistPage ? matches.filter(v => v.channelId === artistId).sort((a,b) => sort === 'oldest' ? a.date.localeCompare(b.date) : sort === 'title' ? a.title.localeCompare(b.title, 'es') : b.date.localeCompare(a.date)) : []
   const artistLead = artistTracks.slice().sort((a,b) => b.date.localeCompare(a.date))[0]
   const artists = [...new Set(musicCandidates(rows, '').map(v => v.artist))].sort((a, b) => a.localeCompare(b))
