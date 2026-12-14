@@ -11,7 +11,7 @@ import { resolve as path } from 'node:path'
 import { connect, saveTracks } from './db.ts'
 import { auth, authenticate, hash, invite, email, ensure, Failure, tid, uuid } from './auth.ts'
 import { action, state, stats } from './library.ts'
-import { audius, musicbrainz, resolve, youtubePage, fullSearch, getSet } from './providers.ts'
+import { audius, musicbrainz, resolve, youtubePage, youtubeChannelPage, fullSearch, getSet } from './providers.ts'
 import {
   overview,
   settings,
@@ -246,9 +246,10 @@ api.get('/catalog', limit(45), async (req, res) => {
       return
     }
     if (source === 'YouTube') {
-      ensure(term, 'Escribe una búsqueda', 400)
+      const channelId=z.string().regex(/^UC[\w-]{22}$/).optional().parse(req.query.channelId)
+      ensure(term||channelId, 'Escribe una búsqueda', 400)
       const pageToken = z.string().max(512).regex(/^[A-Za-z0-9_=-]*$/).parse(req.query.pageToken || '')
-      res.json({ ...(await youtubePage(term, pageToken)), tracks: [] })
+      res.json({ ...(channelId ? await youtubeChannelPage(channelId,pageToken) : await youtubePage(term, pageToken)), tracks: [] })
       return
     }
     const p = source === 'Audius' ? audius : musicbrainz
