@@ -1,0 +1,59 @@
+name: Preparar revisión familiar privada
+on:
+  push:
+    branches: [catalogo-spotify-youtube]
+    paths: ['.github/workflows/family-review.yml']
+permissions:
+  contents: write
+concurrency:
+  group: wave-personal-review
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm test && npm run build
+      - run: npx playwright install --with-deps chromium && npm run e2e
+      - name: Validar API HTTPS sin credenciales
+        run: |
+          set -eu
+          base=https://wave-api.depofibra.es/api
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$base/health")" = 200
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H 'Origin: https://juanjogamero.github.io' "$base/state")" = 401
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://juanjogamero.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' "$base/auth/login")" = 204
+      - name: Compilar revisión familiar separada
+        env:
+          BASE_PATH: /wave-music/familia/
+          VITE_API_BASE: https://wave-api.depofibra.es/api
+        run: |
+          git fetch --depth=1 origin youtube-data
+          git show FETCH_HEAD:youtube.json > public/youtube.json
+          npm run build
+          node scripts/check-pages.ts
+          printf '{"revision":"%s","edition":"family-preview","catalog":"partial","liveAuthentication":"pending"}\n' "$GITHUB_SHA" > dist/review-version.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave-family-preview
+          path: dist/
+          retention-days: 7
+      - name: Preparar revisión familiar sin sustituir la interfaz actual
+        run: |
+          set -eu
+          git fetch origin gh-pages
+          git worktree add --detach "$RUNNER_TEMP/wave-pages" FETCH_HEAD
+          mkdir -p "$RUNNER_TEMP/wave-pages/familia"
+          rsync -a --delete dist/ "$RUNNER_TEMP/wave-pages/familia/"
+          touch "$RUNNER_TEMP/wave-pages/.nojekyll"
+          cd "$RUNNER_TEMP/wave-pages"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m 'Preparar revisión familiar con cuentas privadas'
+          git push origin HEAD:refs/heads/gh-pages
+          echo "::notice::Revisión no definitiva; activar Pages después de confirmar pruebas. No se modifican las aprobaciones de producción."
