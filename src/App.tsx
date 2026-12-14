@@ -40,7 +40,7 @@ const Community = lazy(() => import('./Community.tsx')),
   Studio = lazy(() => import('./Studio.tsx')),
   Admin = lazy(() => import('./Admin.tsx'))
 function linkedQuery(page: string) {
-  if (!/^(youtube|search)\//.test(page)) return ''
+  if (!/^(youtube|search|audio)\//.test(page)) return ''
   try {
     return decodeURIComponent(page.split('/')[1]).slice(0, 120)
   } catch {
@@ -90,7 +90,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     [section, id] = page.split('/')
   function search(q: string) {
     setQ(q)
-    go(personal ? 'search' : section === 'catalog-review' ? 'catalog-review' : 'search')
+    go(section === 'audio' && personal ? 'audio' : personal ? 'search' : section === 'catalog-review' ? 'catalog-review' : 'search')
   }
   useEffect(() => {
     const change = () => {
@@ -225,6 +225,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     </>
   )
   const body = () => {
+    if (personal && show('audio')) return <><p className="waveOpenNote">Audio de Audius y lanzamientos de Archive con licencia compatible. Reproduce las pistas disponibles con el reproductor de WAVE.</p><SearchPage explore={false} /></>
     if (show('music-artist')) return <CatalogReview view="artist" artistId={id} />
     if (show('catalog-review') || (!personal && s.available.youtube && show('search')) || (personal && ['home', 'search', 'explore', 'youtube', 'radar'].includes(section))) return <CatalogReview view={section} />
     if (show('home')) return <Home />
