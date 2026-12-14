@@ -79,36 +79,33 @@ export const musicbrainz: CatalogProvider = {
     )
   },
 }
-export async function youtube(q: string) {
+// Search the live catalog, independently of our downloaded channel index.
+export async function youtubePage(q: string, pageToken = '', request = remote) {
   if (!process.env.YOUTUBE_KEY) throw Error('YouTube sin credenciales')
-  const data = await remote(
-    'YouTube',
-    'https://www.googleapis.com/youtube/v3/search?' +
-      new URLSearchParams({
-        part: 'snippet',
-        type: 'video',
-        videoCategoryId: '10',
-        order: 'relevance',
-        regionCode: 'ES',
-        videoEmbeddable: 'true',
-        videoSyndicated: 'true',
-        maxResults: '24',
-        q,
-      }),
-    1800000,
-    { 'X-Goog-Api-Key': process.env.YOUTUBE_KEY },
-  )
-  return data.items
-    .filter((x: any) => /^[a-zA-Z0-9_-]{11}$/.test(x.id?.videoId))
-    .map((x: any) => ({
-      id: x.id.videoId,
-      channelId: x.snippet.channelId,
-      artist: x.snippet.channelTitle,
-      date: x.snippet.publishedAt.slice(0, 10),
-      title: x.snippet.title,
-      channel: x.snippet.channelTitle,
-      url: 'https://www.youtube.com/watch?v=' + encodeURIComponent(x.id.videoId),
-    }))
+  const headers = { 'X-Goog-Api-Key': process.env.YOUTUBE_KEY }
+  const base = 'https://www.googleapis.com/youtube/v3/'
+  const data = await request('YouTube', base + 'search?' + new URLSearchParams({
+    part: 'snippet', type: 'video', videoCategoryId: '10', order: 'relevance',
+    regionCode: 'ES', maxResults: '50', q, ...(pageToken ? { pageToken } : {}),
+  }), 1800000, headers)
+  const ids = [...new Set<string>((data.items || []).map((x: any) => x.id?.videoId).filter((x: unknown) => typeof x === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(x)))]
+  const details = ids.length ? await request('YouTube', base + 'videos?' + new URLSearchParams({
+    part: 'snippet,status', id: ids.join(','),
+  }), 1800000, headers) : {items: []}
+  const byId = new Map<string, any>((details.items || []).map((x: any) => [x.id,x]))
+  const videos = ids.flatMap(id => {
+    const x = byId.get(id)
+    if (!x || x.status?.privacyStatus !== 'public' || x.snippet?.categoryId !== '10' || !/^UC[\w-]{22}$/.test(x.snippet?.channelId || '') || typeof x.snippet?.publishedAt !== 'string') return []
+    return [{ id, channelId: x.snippet.channelId, artist: x.snippet.channelTitle,
+      date: x.snippet.publishedAt.slice(0, 10), title: x.snippet.title,
+      channel: x.snippet.channelTitle, music: true, embeddable: x.status.embeddable === true,
+      url: 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) }]
+  })
+  return {videos, nextPageToken: typeof data.nextPageToken === 'string' ? data.nextPageToken : ''}
+}
+// Compatibility with existing callers.
+export async function youtube(q: string) {
+  return (await youtubePage(q)).videos
 }
 // Never include SoundCloud in the routing table until the permitted use is confirmed.
 export const soundcloud = {
