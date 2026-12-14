@@ -134,7 +134,7 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     listen.current = crypto.randomUUID()
     session.current = { private: pref.private, mode: pref.mode }
     try {
-      const { urls } = await api<{ urls: string[] }>('stream/' + t.id)
+      const { urls } = await api<{ urls: string[] }>('v1/playback/resolve', {recordingId:t.id,territory:'ES'})
       if (gen !== generation.current) return
       let i = 0,
         from = 0
@@ -540,7 +540,7 @@ export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: ()
           </div>
         </section>
       )}
-      {lyrics && <LyricsPanel key={t.id} track={t} progress={p.progress} seek={p.seek} close={() => showLyrics(false)} />}
+      {lyrics && <LyricsPanel key={t.id} track={t} progress={p.progress} seek={p.seek} playing={p.playing} toggle={p.toggle} close={() => showLyrics(false)} />}
     </>
   )
 }
