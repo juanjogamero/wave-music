@@ -22,3 +22,7 @@ Nuevos mixes por estilos, artistas, navegación por géneros, accesos recientes,
 
 ## Canales y vídeo
 Se incorpora la API IFrame de YouTube y el índice de publicaciones por canal a la edición personal. La edición autenticada añade filtros de inserción y relevancia. La búsqueda admite enlaces directos de vídeos de YouTube Music.
+
+## Búsqueda única de audio · 14 de diciembre de 2026
+
+Un solo buscador musical en Pages, detección de versiones, fichas opcionales, retirada del reproductor de vídeo y compatibilidad con enlaces antiguos.

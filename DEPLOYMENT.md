@@ -62,3 +62,7 @@ La edición multiusuario sigue siendo la predeterminada con `npm run build`. Nec
 GitHub Actions ejecuta scripts/youtube.py diariamente a las 05:21 UTC y al cambiar la configuración. La rama youtube-data recibe únicamente youtube.json. El cliente de Pages lee ese fichero sin transmitir la consulta al repositorio y conserva el artefacto de compilación como alternativa. Para actualizar localmente ejecuta `python3 scripts/youtube.py` desde la raíz y vuelve a compilar. El script valida IDs y exige que responda el primer canal y al menos el 80 % de los canales.
 
 Opcionalmente, configura YOUTUBE_KEY como secreto de Actions restringido a YouTube Data API v3. El proceso de actualización intentará obtener hasta 50 publicaciones por canal con channels.list, playlistItems.list y videos.list. Cada petición consume cuota. La búsqueda en vivo requiere además desplegar la edición con backend y definir YOUTUBE_KEY en ese servidor. No añadas claves a Vite ni a los archivos públicos. La configuración de un secreto de Actions por sí sola no activa el buscador global en Pages.
+
+## Búsqueda única de audio · 14 de diciembre de 2026
+
+El índice de canales queda para identificar títulos de enlaces entrantes. La búsqueda unificada de audio no necesita YOUTUBE_KEY. La interfaz ya no muestra un buscador de vídeos.

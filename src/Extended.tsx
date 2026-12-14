@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink, Disc3 } from 'lucide-react'
+import { Disc3 } from 'lucide-react'
 import { api } from './client.ts'
 import { Loading, Empty, Art } from './ui.tsx'
 import { useWave } from './context.ts'
@@ -73,15 +73,7 @@ export function SearchHistory() {
     </>
   )
 }
-export function Outside({
-  q,
-  apple = false,
-  onFind,
-}: {
-  q: string
-  apple?: boolean
-  onFind?: (q: string) => void
-}) {
+export function Outside({ q }: { q: string }) {
   const [page, set] = useState(0),
     [rows, show] = useState<any[]>([]),
     [busy, wait] = useState(true),
@@ -92,7 +84,7 @@ export function Outside({
     fail('')
     const id = setTimeout(
       () =>
-        api((apple ? 'commercial' : 'releases') + '?' + new URLSearchParams({ q, page: String(page) }))
+        api('releases' + '?' + new URLSearchParams({ q, page: String(page) }))
           .then((x) => {
             if (on) show(x)
           })
@@ -102,21 +94,20 @@ export function Outside({
           .finally(() => {
             if (on) wait(false)
           }),
-      apple ? 850 : 500,
+      500,
     )
     return () => {
       on = false
       clearTimeout(id)
     }
-  }, [q, page, apple])
+  }, [q, page])
 
   return (
     <section className="outside">
-      <h2>{apple ? 'Catálogo comercial' : 'Música abierta'}</h2>
+      <h2>Música abierta</h2>
       <p>
-        {apple
-          ? 'Resultados de iTunes España. Los enlaces abren Apple Music fuera de WAVE. La escucha completa puede requerir suscripción.'
-          : 'Lanzamientos de Netlabels en Internet Archive · CC BY 4.0. Abre un álbum para comprobar las pistas disponibles.'}
+        Lanzamientos de Netlabels en Internet Archive · CC BY 4.0. Abre un álbum para comprobar las
+        pistas disponibles.
       </p>
       {busy ? (
         <Loading />
@@ -125,41 +116,15 @@ export function Outside({
       ) : !rows.length ? (
         <Empty text="No hay resultados para esta búsqueda." />
       ) : (
-        rows.map((x) =>
-          apple ? (
-            <div className="recordLink" key={x.id}>
-              <span>
-                <b>{x.title}</b>
-                <small>
-                  {x.artist} · {x.album}
-                </small>
-              </span>
-              <button className="subtle" onClick={() => onFind?.(x.artist + ' ' + x.title)}>
-                Buscar en Audius
-              </button>
-              <a
-                href={
-                  'https://music.youtube.com/search?q=' + encodeURIComponent(x.artist + ' ' + x.title)
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
-                YouTube Music <ExternalLink size={15} />
-              </a>
-              <a href={x.url} target="_blank" rel="noreferrer">
-                Apple Music <ExternalLink size={15} />
-              </a>
-            </div>
-          ) : (
-            <a className="recordLink" key={x.id} href={'#archive/' + x.id}>
-              <Disc3 />
-              <span>
-                <b>{x.title}</b>
-                <small>{x.artist}</small>
-              </span>
-            </a>
-          ),
-        )
+        rows.map((x) => (
+          <a className="recordLink" key={x.id} href={'#archive/' + x.id}>
+            <Disc3 />
+            <span>
+              <b>{x.title}</b>
+              <small>{x.artist}</small>
+            </span>
+          </a>
+        ))
       )}
       {!busy && (
         <div className="actions">
@@ -168,7 +133,7 @@ export function Outside({
               Anterior
             </button>
           )}
-          {!error && rows.length >= (apple ? 20 : 18) && (
+          {!error && rows.length >= 18 && (
             <button className="btn" onClick={() => set(page + 1)}>
               Siguiente
             </button>

@@ -38,6 +38,14 @@ const Community = lazy(() => import('./Community.tsx')),
   Account = lazy(() => import('./Account.tsx')),
   Studio = lazy(() => import('./Studio.tsx')),
   Admin = lazy(() => import('./Admin.tsx'))
+function linkedQuery(page: string) {
+  if (!/^(youtube|search)\//.test(page)) return ''
+  try {
+    return decodeURIComponent(page.split('/')[1]).slice(0, 120)
+  } catch {
+    return ''
+  }
+}
 const route = () => location.hash.slice(1) || 'home'
 const nav = [
   ['home', 'Inicio', House],
@@ -57,7 +65,7 @@ const bottom = [
 ] as const
 export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
   const [page, setPage] = useState(route),
-    [query, setQ] = useState(''),
+    [query, setQ] = useState(() => linkedQuery(route())),
     [hot, setHot] = useState<Track[]>([]),
     [radar, setRadar] = useState<Track[]>([]),
     [loading, load] = useState(true),
@@ -86,6 +94,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
   useEffect(() => {
     const change = () => {
       setPage(route())
+      if (linkedQuery(route())) setQ(linkedQuery(route()))
       setAccount(false)
       setMode(false)
       p.setFull(false)
@@ -214,7 +223,8 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
   )
   const body = () => {
     if (show('home')) return <Home />
-    if (show('explore') || show('search')) return <SearchPage explore={show('explore')} />
+    if (show('explore') || show('search') || show('youtube'))
+      return <SearchPage explore={show('explore')} />
     if (show('settings') || show('stats') || show('memories')) return <Account tab={section} />
     if (show('community') || show('party') || show('join') || show('inbox'))
       return personal ? <Home /> : <Community tab={section} id={id} />
@@ -412,8 +422,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
               </motion.div>
             </Suspense>
             <div className="footnote">
-              <AudioLines size={17} /> WAVE Music · Catálogo parcial de Audius
-              {personal ? ' e Internet Archive' : ''}
+              <AudioLines size={17} /> WAVE Music · Catálogo parcial
               {personal && ' · Biblioteca local'}
             </div>
           </main>

@@ -24,7 +24,7 @@ const groups: [string, [keyof Device, string, string][]][] = [
   [
     'Inicio y descubrimiento',
     [
-      ['showHero', 'Destacado del día', 'Muestra la portada destacada de Audius.'],
+      ['showHero', 'Destacado del día', 'Muestra la portada del día en Inicio.'],
       ['showMixes', 'Mixes por género', 'Explora selecciones actualizadas de distintos estilos.'],
       ['showArtists', 'Artistas en tendencia', 'Incluye accesos directos a sus páginas en Inicio.'],
       [

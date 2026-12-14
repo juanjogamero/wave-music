@@ -13,7 +13,7 @@ Necesitas Node.js 24.12 o posterior, npm e internet. Descomprime en una carpeta 
 1. Indica tu correo en la terminal. El servidor generará una dirección de alta con un código privado y de un solo uso. No se envía correo.
 2. Abre esa dirección completa en el mismo ordenador. Introduce el mismo correo, un nombre y una contraseña de 10 a 128 caracteres. Si vuelves a iniciar el proceso antes de registrarte, usa el último enlace.
 3. Tras entrar, pulsa el avatar y abre **Administración**. Genera una invitación individual para el perfil Usuario o DJ. Cópiala y compártela solo con el destinatario. Una URL de 127.0.0.1 sirve únicamente en ese ordenador. Para otras personas hace falta completar el despliegue HTTPS.
-4. Prueba **Inicio → Destacado de Audius → Reproducir**. Con **Buscar** puedes localizar música y abrir álbumes. Pulsa el corazón para guardar una pista y los tres puntos para añadirla a listas o enviarla a un amigo. El audio requiere red.
+4. Prueba **Inicio → Destacado del día → Reproducir**. Con **Buscar** puedes localizar música y abrir álbumes. Pulsa el corazón para guardar una pista y los tres puntos para añadirla a listas o enviarla a un amigo. El audio requiere red.
 5. Deja la terminal abierta. Para detener, pulsa Ctrl+C y espera al cierre. En siguientes arranques abre la dirección local indicada en la terminal. Los datos se conservan en .data. No elimines esa carpeta ni abras dos procesos contra el mismo directorio.
 
 ## Arranque desde Git
@@ -49,8 +49,8 @@ Para obtener una copia con historial, ejecuta `git clone https://github.com/juan
 ## Abrir la revisión personal
 Consulta el apartado de edición personal en [DEPLOYMENT.md](DEPLOYMENT.md). El proyecto incluye las dos modalidades, personal en navegador y multiusuario con servidor.
 
-## Descubrimiento en la web
-En Explorar, selecciona un género para abrir su mix o entra en Música abierta. Al buscar un artista, Audius ofrece pistas y Comercial muestra enlaces de Apple Music. Archivo busca lanzamientos de Netlabels con licencia CC BY 4.0 declarada. Los interruptores de Configuración se aplican al momento en este dispositivo. El perfil y los modos se confirman con Guardar preferencias.
+## Búsqueda unificada en la web
 
-## Buscar música en YouTube
-En [Explorar](https://juanjogamero.github.io/wave-music/#explore), abre [JC Reyes](https://juanjogamero.github.io/wave-music/#youtube/JC%20Reyes) u otro canal. La búsqueda general muestra una selección de vídeos antes de Audius. Pulsa Ver todos para ver el resto o para ocultar remixes identificados en el título. Puedes pegar enlaces de vídeo de YouTube Music en Buscar. El reproductor pertenece a YouTube y puede incluir anuncios. El catálogo indexado es parcial.
+[Buscar música](https://juanjogamero.github.io/wave-music/#search). Pages combina la biblioteca con las pistas de Audius y los lanzamientos de Netlabels con MP3 públicos y licencia declarada CC BY 4.0. El permiso de audio se vuelve a consultar al pulsar reproducir. El catálogo es parcial. El buscador filtra versiones identificadas por título o metadatos salvo petición expresa y permite incluirlas de nuevo. La coincidencia del nombre del artista no certifica la autoría.
+
+«Ver también fichas sin audio» muestra enlaces externos opcionales. No se incorporan a la cola. Las rutas antiguas de canales abren la búsqueda musical. Los enlaces de vídeos reconocidos en el índice pueden ayudar a buscar el título. No se abre un reproductor de vídeo.

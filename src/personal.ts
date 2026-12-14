@@ -54,7 +54,8 @@ export async function local(path: string, d?: any): Promise<any> {
   if (op === 'state' || op === 'export') return s
   if (op === 'studio' && s.prefs.studio) return { authorized: true }
   if (op === 'commercial') return commercial(params.get('q') || '', Number(params.get('page')) * 20)
-  if (op === 'releases') return releases(params.get('q') || '', Number(params.get('page')))
+  if (op === 'releases')
+    return releases(params.get('q') || '', Number(params.get('page')), params.has('compact') ? 4 : 18)
   if (op === 'archive') return remember({ tracks: await openRelease(id) })
   if (op === 'catalog') {
     const genre = params.get('genre')
@@ -69,7 +70,7 @@ export async function local(path: string, d?: any): Promise<any> {
     if (q) {
       const [summary, more] = await Promise.allSettled([fullSearch(q, offset), audius.search(q, offset)])
       if (summary.status === 'rejected' && more.status === 'rejected')
-        throw Error('Audius no responde. Prueba otra fuente.')
+        throw Error('El catálogo no responde.')
       const r = summary.status === 'fulfilled' ? summary.value : { tracks: [], artists: [], sets: [] }
       const byId = new Map(
         [...r.tracks, ...(more.status === 'fulfilled' ? more.value : [])].map((t) => [t.id, t]),

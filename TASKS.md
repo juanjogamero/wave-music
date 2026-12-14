@@ -56,3 +56,8 @@ Corte 0.1.0, 14 de diciembre de 2026. **Probado** significa evidencia del criter
 - [x] Indexar publicaciones de canales y aceptar URL de vídeos de YouTube Music.
 - [ ] Validar búsqueda general con clave y servidor, verificar reproducción por territorios y catálogo de 500 referencias.
 - [ ] Revisar el canal de Bad Bunny, que no respondió en la primera lectura.
+
+## Búsqueda única de audio · 14 de diciembre de 2026
+
+- [x] Unificar resultados de audio en Pages y retirar pestañas por proveedor y reproductor de vídeo.
+- [ ] CAT-03 sigue bloqueada. Validar fuentes autorizadas con repertorio comercial sin publicidad ni suscripción. Los objetivos anteriores de reproducción de vídeos quedan fuera del alcance vigente.

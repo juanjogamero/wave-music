@@ -28,3 +28,7 @@ Por petición del propietario se amplía Inicio con mixes, artistas y accesos pe
 
 ## YouTube
 Se elige vídeo oficial visible y selección voluntaria frente al requisito inicial de audio sin anuncios. La integración es opcional, separada del reproductor de audio. No se certifica el catálogo comercial. El usuario pidió conectar Spotify o YouTube Music y priorizar publicaciones de artista.
+
+## Búsqueda única de audio · 14 de diciembre de 2026
+
+La última petición sustituye la decisión de mostrar vídeos. Solo se ofrecen pistas de audio elegibles en la cola. Se conserva el índice para identificar títulos al pegar enlaces. Ninguna clave de búsqueda resuelve el acceso gratuito al catálogo comercial sin publicidad.

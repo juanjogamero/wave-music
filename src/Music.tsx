@@ -1,5 +1,6 @@
-import { Videos } from './YouTube.tsx'
-import { videoId } from './youtube.ts'
+import { audioResults, asksVersion, type Reference } from './unified.ts'
+import channels from '../scripts/channels.json'
+import { loadIndex, videoId } from './youtube.ts'
 import { Outside, mixes, mixName, Quick, SearchHistory } from './Extended.tsx'
 import { useDevice, rememberQuery } from './device.ts'
 import { personal } from './client.ts'
@@ -274,7 +275,7 @@ export function Home() {
         <Art t={hero} className="heroBG" priority />
         <div className="heroBody">
           <div className="eyebrow">
-            <span className="dot" /> DESTACADO DE AUDIUS
+            <span className="dot" /> DESTACADO DEL DÍA
           </div>
           <h1>{hero.title}</h1>
           <button className="heroArtist" onClick={() => artist(hero)}>
@@ -387,7 +388,13 @@ export function SearchPage({ explore }: { explore: boolean }) {
   const { s, query, search, hot, all, artist, edit, loading, retry, problem } = useWave()
   const [groups, group] = useState<any[]>([]),
     [profiles, profile] = useState<any[]>([])
-  const [source, setSource] = useState(personal ? 'Todo' : 'Audius'),
+  const [library, inLibrary] = useState(false),
+    [versions, showVersions] = useState(false),
+    [details, showDetails] = useState(false),
+    [refs, setRefs] = useState<Reference[]>([]),
+    [refStatus, describe] = useState(''),
+    [more, nextPage] = useState(false),
+    [retryId, again] = useState(0),
     [kind, setKind] = useState('Todo'),
     [data, set] = useState<Track[]>([]),
     [busy, wait] = useState(false),
@@ -402,68 +409,166 @@ export function SearchPage({ explore }: { explore: boolean }) {
     term = natural ? r.genre || (r.remix ? 'Remix' : 'Workout') : q
   useEffect(() => {
     setKind('Todo')
+    inLibrary(false)
     apply({})
     turn(0)
     set([])
     profile([])
     group([])
     fail('')
-  }, [q, source])
+    showVersions(asksVersion(q))
+    showDetails(false)
+  }, [q])
   useEffect(() => {
-    if (
-      !term ||
-      (personal && videoId(q)) ||
-      ['YouTube', 'Biblioteca', 'Comercial', 'Archivo'].includes(source)
-    ) {
+    const id = videoId(q)
+    if (!id || !personal) return
+    let active = true
+    loadIndex()
+      .then((items) => {
+        const hit = items.find((v) => v.id === id)
+        if (active && hit)
+          search(hit.title.replace(/\s*[(\[].*?(oficial|official|video|visualizer).*$/i, '').trim())
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [q])
+  useEffect(() => {
+    let active = true
+    set([])
+    profile([])
+    group([])
+    nextPage(false)
+    fail('')
+    if (!term || library || videoId(q)) {
       wait(false)
       return
     }
-    let on = true
     wait(true)
-    const id = setTimeout(() => {
-      api(
-        'catalog?' +
-          new URLSearchParams({
-            q: term,
-            offset: String(24 * page),
-            source: source === 'Todo' ? 'Audius' : source,
-            full: '1',
+    const timer = setTimeout(async () => {
+      let failures = 0,
+        total = 0
+      const add = (xs: Track[]) => {
+        if (active) set((prev) => unique([...prev, ...xs]))
+      }
+      const jobs: Promise<void>[] = []
+      if (s.available.audius)
+        jobs.push(
+          api('catalog?' + new URLSearchParams({ q: term, offset: String(24 * page), full: '1' })).then(
+            (x) => {
+              if (!active) return
+              add(x.tracks)
+              profile(x.artists || [])
+              group(x.sets || [])
+              if (x.tracks.length >= 20) nextPage(true)
+            },
+          ),
+        )
+      if (personal && term.length >= 2)
+        jobs.push(
+          (async () => {
+            const releases = await api(
+              'releases?compact=1&' + new URLSearchParams({ q: term, page: String(page) }),
+            )
+            if (!active) return
+            if (releases.length >= 4) nextPage(true)
+            const results = await Promise.allSettled(
+              releases.map(async (item: { id: string }) => {
+                const x = await api('archive/' + item.id)
+                add(x.tracks)
+              }),
+            )
+            if (results.some((r) => r.status === 'rejected')) throw Error()
+          })(),
+        )
+      total = jobs.length
+      await Promise.all(
+        jobs.map((j) =>
+          j.catch(() => {
+            failures++
           }),
+        ),
       )
-        .then((x) => {
-          if (on) {
-            set(x.tracks)
-            profile(x.artists || [])
-            group(x.sets || [])
-            fail('')
-          }
-        })
-        .catch((e) => {
-          if (on) fail(e.message)
-        })
-        .finally(() => {
-          if (on) wait(false)
-        })
+      if (active) {
+        wait(false)
+        if (failures)
+          fail(
+            failures === total
+              ? 'No se ha podido completar la búsqueda.'
+              : 'Algunos resultados no se han podido cargar.',
+          )
+      }
     }, 420)
     return () => {
-      on = false
-      clearTimeout(id)
+      active = false
+      clearTimeout(timer)
     }
-  }, [term, page, source, q])
+  }, [term, page, library, q, retryId, s.available.audius])
+  useEffect(() => {
+    setRefs([])
+    describe('')
+    if (!details || library || !q || videoId(q)) return
+    let on = true
+    describe('Buscando fichas…')
+    const timer = setTimeout(
+      () =>
+        api(
+          (personal ? 'commercial' : 'catalog') +
+            '?' +
+            new URLSearchParams({
+              q,
+              page: String(page),
+              source: 'MusicBrainz',
+              offset: String(page * 24),
+            }),
+        )
+          .then((x) => {
+            if (!on) return
+            const rows: Reference[] = personal ? x : x.tracks.map((t: Track) => ({ ...t, url: t.link }))
+            setRefs(rows)
+            describe(rows.length ? '' : 'No hay más fichas.')
+          })
+          .catch(() => {
+            if (on) describe('No se pudieron consultar las fichas.')
+          }),
+      550,
+    )
+    return () => {
+      on = false
+      clearTimeout(timer)
+    }
+  }, [q, page, details, library, retryId])
   useEffect(() => {
     if (videoId(q)) return
     if (!device.recentSearch || s.prefs.private || q.length < 2) return
     const timer = setTimeout(() => rememberQuery(q.slice(0, 150)), 1200)
     return () => clearTimeout(timer)
   }, [q, device.recentSearch, s.prefs.private])
-  const external = source === 'Comercial' || source === 'Archivo'
+  const knownArtist = !library && Object.keys(channels).some((n) => norm(n) === norm(q))
   const local = s.tracks.filter(
     (t) =>
       natural ||
       norm([t.title, t.artist, t.album, t.genre, s.prefs.tags[t.id]].join(' ')).includes(norm(q)),
   )
-  const base = !q ? hot : source === 'Biblioteca' ? local : data
-  const tracks = filter(base, { ...(natural ? r : {}), ...custom }, s)
+  const base = library ? local : [...(page === 0 ? local : []), ...data]
+  const tracks = audioResults(
+    filter(base, { ...(natural ? r : {}), ...custom }, s),
+    natural || library ? '' : q,
+    versions,
+    knownArtist,
+  ).filter(
+    (t) =>
+      (device.explicit || !t.explicit) &&
+      !s.prefs.blocks.includes(t.id) &&
+      !s.prefs.blocks.includes(t.artist),
+  )
+  const extraRefs = refs.filter(
+    (t) =>
+      (device.explicit || !t.explicit) &&
+      (versions || !asksVersion(t.title)) &&
+      !tracks.some((x) => norm(x.artist) === norm(t.artist) && norm(x.title) === norm(t.title)),
+  )
   const matches = s.lists.filter((l) => norm(l.name).includes(norm(q)))
   const artists = [...new Map(tracks.map((t) => [t.artistId, t])).values()].filter((t) => t.artistId)
   const albums = [...new Map(tracks.filter((t) => t.album).map((t) => [t.album, t])).values()]
@@ -484,33 +589,16 @@ export function SearchPage({ explore }: { explore: boolean }) {
       {!q ? (
         <>
           <SearchHistory />
-          {personal && (
-            <section className="ytArtists">
-              <h2>Canales de YouTube</h2>
+          {personal && hot.some(ready) && (
+            <section>
+              <h2>Artistas en tendencia</h2>
               <div className="chips">
-                {[
-                  'JC Reyes',
-                  'Morad',
-                  'Quevedo',
-                  'Beny Jr',
-                  'Myke Towers',
-                  'Hades66',
-                  'Anuel AA',
-                  'Dellafuente',
-                  'RVFV',
-                  'Feid',
-                ].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => {
-                      go('youtube/' + encodeURIComponent(n))
-                    }}
-                  >
+                {[...new Set(hot.filter(ready).map((t) => t.artist))].slice(0, 10).map((n) => (
+                  <button key={n} onClick={() => search(n)}>
                     {n}
                   </button>
                 ))}
               </div>
-              <p>Pega un enlace de YouTube Music o YouTube en el buscador para abrir el vídeo.</p>
             </section>
           )}
           <h2>Explorar todo</h2>
@@ -534,7 +622,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
               Explorar música abierta
             </a>
           )}
-          <h2>Tendencias de Audius</h2>
+          <h2>Tendencias</h2>
           {loading ? (
             <Loading />
           ) : problem ? (
@@ -549,38 +637,37 @@ export function SearchPage({ explore }: { explore: boolean }) {
         </>
       ) : (
         <>
-          <div className="chips">
-            {[
-              ...(personal ? ['Todo', 'YouTube'] : []),
-              'Audius',
-              ...(personal ? ['Comercial', 'Archivo'] : []),
-              'Biblioteca',
-              ...(s.available.musicbrainz ? ['MusicBrainz'] : []),
-              ...(s.available.youtube ? ['YouTube'] : []),
-            ].map((k) => (
-              <button key={k} className={source === k ? 'picked' : ''} onClick={() => setSource(k)}>
+          <div className="chips searchFilters">
+            <button
+              aria-pressed={library}
+              className={library ? 'picked' : ''}
+              onClick={() => {
+                inLibrary(!library)
+                turn(0)
+              }}
+            >
+              En mi biblioteca
+            </button>
+            <button
+              aria-pressed={versions}
+              className={versions ? 'picked' : ''}
+              onClick={() => showVersions(!versions)}
+            >
+              Incluir versiones y remixes
+            </button>
+            <button aria-expanded={rules} onClick={() => tune(!rules)}>
+              <SlidersHorizontal size={15} />
+              Filtros
+            </button>
+          </div>
+          <div className="tabs">
+            {['Todo', 'Canciones', 'Artistas', 'Álbumes', 'Playlists'].map((k) => (
+              <button aria-pressed={k === kind} key={k} onClick={() => setKind(k)}>
                 {k}
               </button>
             ))}
-            {!external && source !== 'YouTube' && !videoId(q) && (
-              <button onClick={() => tune(!rules)}>
-                <SlidersHorizontal size={15} /> Filtros
-              </button>
-            )}
           </div>
-          {personal && source === 'Todo' && kind === 'Todo' && !videoId(q) && (
-            <Videos compact query={q} key={q} onMore={() => setSource('YouTube')} />
-          )}
-          {!external && source !== 'YouTube' && !videoId(q) && (
-            <div className="tabs">
-              {['Todo', 'Canciones', 'Artistas', 'Álbumes', 'Playlists'].map((k) => (
-                <button aria-pressed={k === kind} key={k} onClick={() => setKind(k)}>
-                  {k}
-                </button>
-              ))}
-            </div>
-          )}
-          {!external && !videoId(q) && source !== 'YouTube' && rules && (
+          {rules && (
             <div className="formgrid">
               {(
                 [
@@ -612,24 +699,23 @@ export function SearchPage({ explore }: { explore: boolean }) {
               </button>
             </div>
           )}
-          {source === 'YouTube' || (personal && videoId(q)) ? (
-            <Videos key={q} query={q} />
-          ) : external ? (
-            <Outside
-              key={source + q}
-              q={q}
-              apple={source === 'Comercial'}
-              onFind={(v) => {
-                setSource('Audius')
-                search(v)
-              }}
-            />
-          ) : busy ? (
-            <Loading />
-          ) : error ? (
-            <Empty text={error} />
+          {videoId(q) ? (
+            <Empty text="Escribe el artista y el título para buscar audio. WAVE no reproduce vídeos." />
           ) : (
             <>
+              {busy && (
+                <p role="status" className="subtle">
+                  Buscando canciones…
+                </p>
+              )}
+              {error && (
+                <p role="status">
+                  {error}{' '}
+                  <button className="btn" onClick={() => again(retryId + 1)}>
+                    Reintentar
+                  </button>
+                </p>
+              )}
               {natural && <p className="subtle">Reglas activas · {Object.values(r).join(' · ')}</p>}
               {kind === 'Artistas' && profiles.length > 0 && (
                 <div className="gallery">
@@ -690,7 +776,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                     ))}
                   </div>
                 ) : (
-                  <Empty text="Estas pistas no indican un álbum. La búsqueda de discografías requiere MusicBrainz." />
+                  <Empty text="Estas pistas no indican un álbum." />
                 ))}
               {kind === 'Playlists' &&
                 (matches.length || !groups.some((x) => !x.album)) &&
@@ -708,7 +794,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
               {['Todo', 'Canciones'].includes(kind) && (
                 <>
                   <div className="line">
-                    <h2>{source === 'Todo' ? 'Audius' : 'Resultados'}</h2>
+                    <h2>Canciones</h2>
                     {tracks.length > 0 && (
                       <button
                         className="subtle"
@@ -723,17 +809,69 @@ export function SearchPage({ explore }: { explore: boolean }) {
                       </button>
                     )}
                   </div>
-                  <Rows tracks={tracks} />
+                  {tracks.length > 0 ? (
+                    <Rows tracks={tracks} />
+                  ) : (
+                    !busy && (
+                      <Empty
+                        text={
+                          library
+                            ? 'No hay coincidencias en tu biblioteca.'
+                            : versions
+                              ? 'No se encontró audio para esta búsqueda.'
+                              : 'Sin audio disponible con estos filtros. Puedes incluir versiones y remixes.'
+                        }
+                      />
+                    )
+                  )}
+                  {!library && !natural && (personal || s.available.musicbrainz) && (
+                    <div className="referenceList">
+                      <button
+                        className="btn"
+                        aria-expanded={details}
+                        onClick={() => showDetails(!details)}
+                      >
+                        {details ? 'Ocultar fichas sin audio' : 'Ver también fichas sin audio'}
+                      </button>
+                      {details && (
+                        <>
+                          <p className="subtle">
+                            {refStatus ||
+                              (extraRefs.length
+                                ? 'Enlaces externos · Sin reproducción en WAVE'
+                                : 'Sin fichas adicionales con estos filtros.')}
+                          </p>
+                          {extraRefs.map((t) => (
+                            <a
+                              href={t.url}
+                              className="recordLink"
+                              target="_blank"
+                              rel="noreferrer"
+                              key={t.id}
+                            >
+                              <span>
+                                <b>{t.title}</b>
+                                <small>
+                                  {t.artist} · {t.album}
+                                </small>
+                              </span>
+                              <small>{personal ? 'Apple Music' : 'MusicBrainz'} ↗</small>
+                            </a>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
-              {source !== 'Biblioteca' && (
+              {!library && (
                 <div className="flex gap-2">
                   {page > 0 && (
                     <button className="btn" onClick={() => turn(page - 1)}>
                       Página anterior
                     </button>
                   )}
-                  {data.length >= 20 && (
+                  {(more || (details && refs.length >= 20)) && (
                     <button className="btn" onClick={() => turn(page + 1)}>
                       Siguiente página
                     </button>
@@ -786,24 +924,6 @@ export function Collection({ page }: { page: string }) {
     }
   }, [page])
   const byIds = (ids: string[]) => ids.map((k) => all.find((t) => t.id === k)!).filter(Boolean)
-  if (personal && kind === 'youtube' && id) {
-    let name = ''
-    try {
-      name = decodeURIComponent(id).slice(0, 120)
-    } catch {
-      return <Empty text="Enlace incorrecto." />
-    }
-    return (
-      <>
-        <h1>{name}</h1>
-        <div className="chips">
-          <button onClick={() => search(name)}>Buscar en todas las fuentes</button>
-          <a href="#explore">Explorar</a>
-        </div>
-        <Videos key={name} query={name} />
-      </>
-    )
-  }
   if (personal && kind === 'open') return <Outside q="" />
   if (personal && kind === 'mix')
     return <GenrePage genre={mixes.find((g) => encodeURIComponent(g) === id) || 'Latin'} />
@@ -835,7 +955,7 @@ export function Collection({ page }: { page: string }) {
       <Empty text={fault} />
     ) : (
       <>
-        <span className="eyebrow">{meta?.album ? 'Álbum' : 'Playlist'} · Audius</span>
+        <span className="eyebrow">{meta?.album ? 'Álbum' : 'Playlist'}</span>
         <h1>{meta?.name}</h1>
         <p>{meta?.artist}</p>
         <div className="actions">
@@ -1524,7 +1644,7 @@ function GenrePage({ genre }: { genre: string }) {
       <div className="mixCover">
         <Art t={first} />
         <div>
-          <small>MIX · AUDIUS</small>
+          <small>MIX</small>
           <h1>{mixName(genre)}</h1>
           <p>{tracks.length} pistas</p>
         </div>

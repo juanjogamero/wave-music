@@ -74,3 +74,9 @@ Pasaron 43 pruebas Vitest y las siete pruebas de Playwright de la edición con s
 
 ## Integración de YouTube
 Pasaron 46 pruebas Vitest y las siete pruebas Playwright del servidor. Se corrigió la navegación de Explorar hacia la lista completa. El índice inicial contiene 15 vídeos del canal JC REYES y una colaboración en el canal de Omar Montes. El test de la edición personal distingue ambos canales. Comprueba en 390, 768 y 1440 px que el diálogo de Jaque Mate inserta el ID correcto en un área mínima de 200 × 200 y retira el iframe al cerrar. Las peticiones externas se bloquean en este test. No acredita streaming, permisos regionales ni ausencia de anuncios.
+
+## Búsqueda única de audio · 14 de diciembre de 2026
+
+Vitest 48 de 48. Playwright con servidor 7 de 7. La prueba de Pages sustituye el control de iframe anterior con respuestas de QA para dos fuentes, filtro de versiones, ruta antigua, ficha sin control de reproducción y anchuras de 390, 768 y 1440 px. No son dispositivos físicos.
+
+Consulta real de JC Reyes en la primera página. Audius devolvió 24 candidatos, tres coincidencias de texto al ampliar versiones y ninguna con el filtro conservador. Netlabels devolvió cero lanzamientos e iTunes 20 fichas. Para la pista de control de Ronnie Stelly se obtuvieron HTTP 503 en la primera URL y HTTP 206 con 4096 bytes audio/mpeg en la alternativa. Es una prueba parcial sin certificación de ausencia de anuncios ni de reproducción completa.

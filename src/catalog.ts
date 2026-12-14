@@ -3,7 +3,7 @@ import type { Track } from './model.ts'
 export const cc = 'https://creativecommons.org/licenses/by/4.0/'
 const origin = 'https://archive.org'
 const valid = (id: string) => /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,150}$/.test(id)
-export async function releases(q: string, page: number) {
+export async function releases(q: string, page: number, size = 18) {
   const words = q
     .replace(/[^\p{L}\p{N} ]/gu, ' ')
     .trim()
@@ -17,7 +17,7 @@ export async function releases(q: string, page: number) {
       '"' +
       words.map((w) => ' AND "' + w + '"').join(''),
     output: 'json',
-    rows: '18',
+    rows: String(size),
     page: String(page + 1),
   })
   for (const field of ['identifier', 'title', 'creator']) params.append('fl[]', field)
@@ -105,6 +105,7 @@ export async function commercial(term: string, offset: number) {
     .filter((x: any) => x.trackViewUrl?.startsWith('https://music.apple.com/'))
     .map((x: any) => ({
       id: x.trackId,
+      explicit: x.trackExplicitness === 'explicit',
       title: x.trackName,
       artist: x.artistName,
       album: x.collectionName,

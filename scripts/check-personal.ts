@@ -57,22 +57,79 @@ try {
         .toBeLessThan(3)
     }
     await page.goto(url + '#explore')
-    await page.getByRole('button', { name: 'JC Reyes', exact: true }).click()
-    await expect(
-      page
-        .locator('.videoGrid button')
-        .filter({ has: page.locator('small', { hasText: /^JC REYES ·/ }) }),
-    ).toHaveCount(15)
-    await page.getByRole('button', { name: /JAQUE MATE/ }).click()
-    const frame = page.locator('dialog iframe')
-    await expect(frame).toHaveAttribute(
-      'src',
-      /^https:\/\/www\.youtube-nocookie\.com\/embed\/IsaBrMthhLI\?/,
+    const sample = {
+      id: 'QA',
+      title: 'Tema QA',
+      duration: 180,
+      access: { stream: true },
+      is_stream_gated: false,
+      user: { name: 'Artista QA', id: 'qa' },
+      permalink: '/qa',
+    }
+    await page.route('https://api.audius.co/**', (route) =>
+      route.fulfill({
+        json: {
+          data: route.request().url().includes('search/full')
+            ? { tracks: [sample] }
+            : [sample, { ...sample, id: 'RM', title: 'Tema QA (Remix)' }],
+        },
+      }),
     )
-    expect((await frame.boundingBox())!.width).toBeGreaterThanOrEqual(200)
-    expect((await frame.boundingBox())!.height).toBeGreaterThanOrEqual(200)
-    await page.getByRole('button', { name: 'Cerrar', exact: true }).click()
-    await expect(frame).toHaveCount(0)
+    await page.route('https://archive.org/advancedsearch.php**', (route) =>
+      route.fulfill({ json: { response: { docs: [{ identifier: 'qa' }] } } }),
+    )
+    await page.route('https://archive.org/metadata/qa', (route) =>
+      route.fulfill({
+        json: {
+          metadata: {
+            identifier: 'qa',
+            creator: 'Artista QA',
+            collection: ['netlabels'],
+            licenseurl: 'https://creativecommons.org/licenses/by/4.0/',
+          },
+          files: [{ title: 'Otra pista', name: 'qa.mp3', length: '2:45' }],
+        },
+      }),
+    )
+    await page.goto(url + '#search/Artista%20QA')
+    const rows = page.locator('.content .rowTitle')
+    await expect(rows).toHaveCount(2)
+    await expect(page.locator('iframe,.videoGrid')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^(YouTube|Comercial|Audius|Archivo)$/ })).toHaveCount(
+      0,
+    )
+    await page.getByRole('button', { name: 'Incluir versiones y remixes' }).click()
+    await expect(rows).toHaveCount(3)
+    await expect(rows.filter({ hasText: 'Remix' })).toHaveCount(1)
+    await page.goto(url + '#youtube/JC%20Reyes')
+    await expect(page.getByText(/Sin audio disponible/)).toBeVisible()
+    await expect(page.locator('iframe,.videoGrid')).toHaveCount(0)
+    await page.route('https://itunes.apple.com/**', (r) =>
+      r.fulfill({
+        json: {
+          results: [
+            {
+              trackId: 1,
+              trackName: 'Solo ficha QA',
+              artistName: 'QA',
+              trackViewUrl: 'https://music.apple.com/es/',
+            },
+          ],
+        },
+      }),
+    )
+    await page.getByRole('button', { name: 'Ver también fichas sin audio' }).click()
+    await expect(page.getByText('Solo ficha QA')).toBeVisible()
+    await expect(rows).toHaveCount(0)
+    await expect
+      .poll(() => page.locator('.content').evaluate((e) => e.scrollWidth - e.clientWidth))
+      .toBeLessThan(3)
+    await page.route('https://archive.org/advancedsearch.php**', (route) =>
+      route.fulfill({ status: 403, body: '' }),
+    )
+    await page.goto(url + '#search/Tema%20QA')
+    await expect(page.getByText('Algunos resultados no se han podido cargar.')).toBeVisible()
+    await expect(rows).toHaveCount(1)
     expect(errors).toEqual([])
     await page.close()
     console.log('Interfaz personal comprobada a ' + width + ' px')
