@@ -103,6 +103,28 @@ export async function youtubePage(q: string, pageToken = '', request = remote) {
   })
   return {videos, nextPageToken: typeof data.nextPageToken === 'string' ? data.nextPageToken : ''}
 }
+// Artist pages use the actual channel uploads, not a text search for its name.
+export async function youtubeChannelPage(channelId: string, pageToken = '', request = remote) {
+  if (!process.env.YOUTUBE_KEY) throw Error('YouTube sin credenciales')
+  if (!/^UC[\w-]{22}$/.test(channelId)) throw Error('Canal inválido')
+  const headers = { 'X-Goog-Api-Key': process.env.YOUTUBE_KEY }
+  const get=(part:string,params:Record<string,string>)=>request('YouTube','https://www.googleapis.com/youtube/v3/'+part+'?'+new URLSearchParams(params),1800000,headers)
+  const channel=(await get('channels',{part:'snippet,contentDetails',id:channelId})).items?.find((x:any)=>x.id===channelId)
+  const playlist=channel?.contentDetails?.relatedPlaylists?.uploads
+  if(typeof playlist!=='string'||!/^UU[\w-]{22}$/.test(playlist))return {videos:[],nextPageToken:''}
+  const page=await get('playlistItems',{part:'contentDetails',playlistId:playlist,maxResults:'50',...(pageToken?{pageToken}:{})})
+  const ids=[...new Set<string>((page.items||[]).map((x:any)=>x.contentDetails?.videoId).filter((x:unknown)=>typeof x==='string'&&/^[\w-]{11}$/.test(x)))]
+  const details=ids.length?await get('videos',{part:'snippet,status',id:ids.join(',')}):{items:[]}
+  const byId=new Map<string,any>((details.items||[]).map((x:any)=>[x.id,x]))
+  const image=channel?.snippet?.thumbnails?.high?.url||channel?.snippet?.thumbnails?.default?.url
+  const artistImage=typeof image==='string'&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:googleusercontent\.com|ggpht\.com|ytimg\.com)\//i.test(image)?image:undefined
+  const videos=ids.flatMap(id=>{
+    const v=byId.get(id),s=v?.snippet
+    if(s?.channelId!==channelId||s.categoryId!=='10'||v.status?.privacyStatus!=='public'||v.status?.embeddable!==true||typeof s.title!=='string'||typeof s.channelTitle!=='string'||typeof s.publishedAt!=='string')return []
+    return [{id,channelId,artist:s.channelTitle,channel:s.channelTitle,title:s.title,date:s.publishedAt.slice(0,10),music:true,embeddable:true,artistImage,artistDescription:typeof channel?.snippet?.description==='string'?channel.snippet.description.slice(0,1000):undefined}]
+  })
+  return {videos,nextPageToken:typeof page.nextPageToken==='string'?page.nextPageToken:''}
+}
 // Compatibility with existing callers.
 export async function youtube(q: string) {
   return (await youtubePage(q)).videos
