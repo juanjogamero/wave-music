@@ -1,0 +1,47 @@
+name: Publicar revisión personal del catálogo
+on:
+  push:
+    branches: [catalogo-spotify-youtube]
+    paths: ['.github/workflows/personal-review.yml']
+permissions:
+  contents: write
+concurrency:
+  group: wave-personal-review
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/catalogo-spotify-youtube'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm test
+      - name: Actualizar índice autorizado
+        env:
+          YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
+        run: |
+          python3 scripts/youtube.py
+          node -e "const x=require('./public/youtube.json'); if(!x.items.some(v=>v.artist==='Bad Bunny')) throw Error('Bad Bunny no está disponible en el índice actualizado')"
+      - name: Compilar y comprobar la edición personal
+        run: |
+          npx playwright install --with-deps chromium
+          BASE_PATH=/wave-music/ npm run build -- --mode personal
+          node scripts/check-pages.ts
+          node scripts/check-personal.ts
+      - name: Actualizar únicamente la rama pública estática
+        run: |
+          set -eu
+          git fetch origin gh-pages
+          git worktree add --detach "$RUNNER_TEMP/wave-pages" FETCH_HEAD
+          rsync -a --delete --exclude=.git dist/ "$RUNNER_TEMP/wave-pages/"
+          touch "$RUNNER_TEMP/wave-pages/.nojekyll"
+          cd "$RUNNER_TEMP/wave-pages"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m 'Publicar revisión personal de catálogo validada'
+          git push origin HEAD:refs/heads/gh-pages
