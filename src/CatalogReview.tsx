@@ -219,7 +219,7 @@ export function CatalogReview({ view = 'search', artistId = '', artistHint = '' 
   const play = (v: Video) => {
     if (v.embeddable === false) { setPlaybackError('Esta publicación no permite reproducción dentro de WAVE.'); return }
     setPlaybackError('')
-    if(!personal&&p.playing)p.stop()
+    if(!personal&&(p.playing||p.busy))p.stop()
     if(selected?.id!==v.id)setPlayerReady(false)
     setSelected(v)
   }
@@ -278,12 +278,12 @@ export function CatalogReview({ view = 'search', artistId = '', artistHint = '' 
         <button className="waveArtistBack" onClick={() => search(artistName)}><ArrowLeft size={18}/> Volver a buscar</button>
         <header className="waveArtistHero">
           {artistLead?.artistImage ? <img className="waveArtistPortrait" src={artistLead.artistImage} alt={artistName}/> : <div className="waveArtistPortrait waveArtistPlaceholder"><UserRound size={72}/></div>}
-          <div className="waveArtistIdentity"><span className="eyebrow">ARTISTA · YOUTUBE</span><h1>{artistName || 'Artista'}</h1><p>{artistTracks.length} publicaciones musicales disponibles</p>{artistLead && <small>Última publicación: {artistLead.date}</small>}</div>
+          <div className="waveArtistIdentity"><span className="eyebrow">ARTISTA · YOUTUBE</span><h1>{artistName || 'Artista'}</h1><p>{artistTracks.length} canciones disponibles{!personal&&profile.next?' · sigue explorando':''}</p>{artistLead && <small>Última publicación: {artistLead.date}</small>}</div>
         </header>
         <div className="waveArtistActions">{artistLead && <button className="btn accent" onClick={() => play(artistLead)}><Play size={20} fill="currentColor"/> Reproducir</button>}{/^UC[\w-]{22}$/.test(artistId) && <a className="btn outline" href={'https://www.youtube.com/channel/' + artistId} target="_blank" rel="noreferrer">Canal en YouTube <ExternalLink size={15}/></a>}<button className={versions ? 'btn accent' : 'btn'} aria-pressed={versions} onClick={() => setVersions(!versions)}>Versiones y remixes</button></div>
       </>}
       {home && <div className="chips"><button className="picked" onClick={() => setVersions(false)}>Todo</button><button onClick={() => search('')}>Música</button><button className={versions ? 'picked' : ''} onClick={() => setVersions(!versions)}>Remixes</button></div>}
-      {selected && isVideo(selected.id) && <section ref={playerRef} className="waveCatalogPlayer stack" aria-label="Reproductor de YouTube"><div className="line"><div><h3>{selected.title}</h3><small>{selected.artist} · YouTube</small></div><button className="icon" aria-label="Cerrar reproductor" onClick={() => setSelected(undefined)}><X /></button></div><div className="wavePlayerViewport">{(personal||playerReady)&&<iframe key={selected.id} title={'Reproductor oficial de ' + selected.title} src={'https://www.youtube-nocookie.com/embed/' + selected.id + (personal?'':'?autoplay=1&playsinline=1')} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}{!personal&&!playerReady&&<button className="btn accent" onClick={()=>setPlayerReady(true)}>Reproducir aquí</button>}</div><a className="btn" href={'https://music.youtube.com/watch?v=' + selected.id} target="_blank" rel="noreferrer">Abrir en YouTube Music <ExternalLink size={15}/></a></section>}
+      {selected && isVideo(selected.id) && <section ref={playerRef} className="waveCatalogPlayer stack" aria-label="Reproductor de YouTube"><div className="line"><div><h3>{displayTitle(selected)}</h3><small>{displayArtist(selected)} · YouTube</small></div><button className="icon" aria-label="Cerrar reproductor" onClick={() => setSelected(undefined)}><X /></button></div><div className="wavePlayerViewport">{(personal||playerReady)&&<iframe key={selected.id} title={'Reproductor oficial de ' + selected.title} src={'https://www.youtube-nocookie.com/embed/' + selected.id + (personal?'':'?autoplay=1&playsinline=1')} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}{!personal&&!playerReady&&<button className="btn accent" onClick={()=>setPlayerReady(true)}>Reproducir aquí</button>}</div><a className="btn" href={'https://music.youtube.com/watch?v=' + selected.id} target="_blank" rel="noreferrer">Abrir en YouTube Music <ExternalLink size={15}/></a></section>}
       {playbackError && <p role="status">{playbackError}</p>}
       {!personal && searching && liveBusy && <p role="status">Buscando música…</p>}
       {liveQuery === q && liveStatus && <p role="status">{liveStatus}{!personal && <button className="btn" disabled={liveBusy} onClick={() => void searchLive()}>Reintentar</button>}</p>}
@@ -294,7 +294,7 @@ export function CatalogReview({ view = 'search', artistId = '', artistHint = '' 
       {personal && searching && q && (tab==='Todo'||tab==='Canciones') && <PlayableCatalog key={q} query={q} versions={versions}/>}
       {personal && searching && q && tab !== 'Playlists' && <OpenCatalog key={q+'|'+tab} query={q} tab={tab} findAudio={entry => findCatalogAudio(entry,rows)?.id} playAudio={id => {const v=rows.find(item=>item.id===id); if(v) play(v)}} playLinked={play}/>}
       {direct && <button className="btn" onClick={()=>play(rows.find(v=>v.id===direct)||{id:direct,title:'Publicación de YouTube',artist:'YouTube',channel:'YouTube',channelId:'',date:''})}>Reproducir enlace en WAVE</button>}
-      {loading && !matches.length ? <Loading /> : error && !matches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
+      {loading && !matches.length && !nativeMatches.length ? <Loading /> : error && !matches.length && !nativeMatches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
         {home && hero && <section className="hero waveCatalogHero">
           <img className="heroBG" src={thumbnail(hero)} alt="" />
           <div className="heroBody"><div className="eyebrow"><span className="dot"/> DESTACADO DEL DÍA</div><h1>{hero.title}</h1><button className="heroArtist" onClick={() => openArtist(hero)}>{hero.artist}</button><div className="heroActions"><button className="btn accent" onClick={() => play(hero)}><Play size={18} fill="currentColor"/> Reproducir</button></div></div>
