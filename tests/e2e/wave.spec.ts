@@ -75,6 +75,19 @@ test('diez cuentas concurrentes, privacidad y permisos HTTP', async ({ request }
   expect((await request.get('/api/admin', { headers: headers(tokens[0]) })).status()).toBe(200)
   expect((await request.get('/api/catalog', { headers: headers(tokens[2]) })).status()).toBe(409)
 })
+test('API v1 privada, capacidades, validación y letras sin permiso', async ({ request }) => {
+  expect((await request.get('/api/v1/capabilities')).status()).toBe(401)
+  const h=headers(tokens[2])
+  const cap=await request.get('/api/v1/capabilities',{headers:h})
+  expect(cap.ok()).toBe(true)
+  expect((await cap.json()).catalogValidated).toBe(false)
+  expect((await request.get('/api/v1/search?q=a',{headers:h})).status()).toBe(400)
+  const lyrics=await request.get('/api/v1/recordings/'+'a'.repeat(32)+'/lyrics',{headers:h})
+  expect(lyrics.ok()).toBe(true)
+  expect(await lyrics.json()).toEqual({status:'unavailable'})
+  expect((await request.get('/api/v1/recordings/'+'f'.repeat(32),{headers:h})).status()).toBe(404)
+  expect((await request.post('/api/v1/playback/resolve',{headers:h,data:{recordingId:'a'.repeat(32),territory:'US'}})).status()).toBe(400)
+})
 test('lista persistente y favoritos privados', async ({ page, request }) => {
   await session(page, 2)
   const res = await request.post('/api/action/like', {
