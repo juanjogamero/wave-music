@@ -14,7 +14,7 @@ const key = (ns: string, id: string) =>
     .digest('hex')
     .slice(0, 32)
 
-export const { audius, fullSearch, getSet } = createAudius(key, (): Record<string, string> =>
+export const { audius, fullSearch, getSet, artistTracks } = createAudius(key, (): Record<string, string> =>
   process.env.AUDIUS_KEY ? { 'x-api-key': process.env.AUDIUS_KEY } : {},
 )
 export function resolve(t: Track, candidates: Track[], providers: PlaybackProvider[] = [audius]) {
