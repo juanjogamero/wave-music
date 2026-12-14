@@ -6,6 +6,7 @@ import { api, personal, go } from './client.ts'
 import { norm } from './identity.ts'
 import channels from '../scripts/channels.json'
 import { Loading, Empty } from './ui.tsx'
+import { OpenCatalog } from './OpenCatalog.tsx'
 
 // Channel publications are candidates, not verified recordings or album artwork.
 export function musicCandidates(items: Video[], query: string, versions = false) {
@@ -193,6 +194,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       {liveQuery === q && liveStatus && <p role="status">{liveStatus}</p>}
       {historyQuery === q && historyStatus && <p role="status">{historyStatus}</p>}
       {searching && q && <div className="actions">{personal && knownChannel && !!key.trim() && <button className="btn" disabled={historyBusy} onClick={() => void searchHistory()}>{historyBusy ? 'Consultando histórico…' : 'Cargar histórico del artista'}</button>}<a className="btn" href={'https://music.youtube.com/search?q=' + encodeURIComponent(q)} target="_blank" rel="noreferrer">Más música en YouTube Music <ExternalLink size={15}/></a><a className="btn" href={'https://open.spotify.com/search/' + encodeURIComponent(q)} target="_blank" rel="noreferrer">Buscar en Spotify <ExternalLink size={15}/></a></div>}
+      {searching && q && tab !== 'Playlists' && <OpenCatalog key={q+'|'+tab} query={q} tab={tab} onSearch={term => {setTab('Todo'); search(term)}}/>}
       {direct && <a className="btn" href={'https://www.youtube.com/watch?v=' + direct} target="_blank" rel="noreferrer">Abrir enlace en YouTube</a>}
       {loading && !matches.length ? <Loading /> : error && !matches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
         {home && hero && <section className="hero waveCatalogHero">
@@ -225,19 +227,19 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
           {matches.length > limit && <button className="btn waveMore" onClick={() => setLimit(n => n + 24)}>Mostrar más</button>}
         </>}
         {searching && q && (tab === 'Todo' || tab === 'Artistas') && artistRail('Artistas')}
-        {searching && q && tab === 'Álbumes' && <Empty text="El índice de YouTube no proporciona discografías ni portadas de álbum verificadas." />}
+        
         {searching && q && tab === 'Playlists' && <Empty text="No hay listas de reproducción de YouTube indexadas. Tus listas se encuentran en Biblioteca." />}
         {personal && historyQuery === q && historyToken && <button className="btn" disabled={historyBusy || !key.trim()} onClick={() => void searchHistory(true)}>Cargar publicaciones más antiguas</button>}
         {liveQuery === q && nextToken && <button className="btn" disabled={liveBusy || (personal && !key.trim())} onClick={() => void searchLive(true)}>Más resultados de YouTube API</button>}
       </>}
       <details className="waveCatalogSettings"><summary>Catálogo y conexiones</summary>
-        <p>Catálogo parcial de YouTube. Las imágenes son miniaturas de publicaciones, no portadas de álbum verificadas. El reproductor oficial es visible y puede incluir anuncios o restricciones.</p>
+        <p>YouTube aporta publicaciones musicales; MusicBrainz aporta fichas y portadas de Cover Art Archive. Cada fuente tiene su propia cobertura. El reproductor oficial es visible y puede incluir anuncios o restricciones.</p>
         {personal ? <details><summary>Conectar búsqueda global (YouTube Data API)</summary><p>Clave de tu proyecto de Google Cloud restringida a YouTube Data API v3 y al origen web autorizado. Se mantiene únicamente en memoria hasta cerrar o recargar WAVE; no se guarda en el código. Cada búsqueda consume cuota.</p><input type="password" autoComplete="off" aria-label="Clave de YouTube Data API" value={key} onChange={e => { sessionApiKey = e.target.value; setKey(e.target.value) }}/><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a></details> : <p>{s.available.youtube ? 'Fuente YouTube activada en el servidor.' : 'Fuente YouTube no activada en el servidor.'}</p>}
         {!(q && (personal ? !!key.trim() : s.available.youtube)) && <button className="btn" disabled={!q || liveBusy || (personal ? !key.trim() : !s.available.youtube)} onClick={() => void searchLive()}>Buscar en la API de YouTube</button>}
         <p>Las credenciales de Spotify han superado el diagnóstico de acceso. Su catálogo no está integrado en WAVE; la búsqueda en Spotify abre su servicio oficial.</p>
         <div className="actions">{q && <a className="btn" href={'https://music.youtube.com/search?q=' + encodeURIComponent(q)} target="_blank" rel="noreferrer">Buscar más en YouTube Music</a>}<a className="btn" href={q ? 'https://open.spotify.com/search/' + encodeURIComponent(q) : 'https://open.spotify.com/'} target="_blank" rel="noreferrer">Abrir Spotify</a></div>
       </details>
-      <p className="waveCatalogNote">Catálogo parcial · YouTube · Miniaturas de publicaciones</p>
+      <p className="waveCatalogNote">Catálogo musical · MusicBrainz y YouTube · Disponibilidad de audio variable</p>
     </section>
   )
 }
