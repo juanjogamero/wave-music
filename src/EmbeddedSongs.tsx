@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Play } from 'lucide-react'
+import { Disc3, Play } from 'lucide-react'
 import { nameMatches, searchMatches } from './unified.ts'
-import { Modal, Art } from './ui.tsx'
+import { norm } from './identity.ts'
+import { Modal } from './ui.tsx'
 import { useWave } from './context.ts'
 import { useDevice } from './device.ts'
 import { time } from './client.ts'
@@ -36,7 +37,9 @@ export function findEmbeddedSongs(query: string, blocks: string[] = []): Embedde
       id: 'audiomack:' + account + '/' + slug, artist, title, seconds,
       embed: 'https://audiomack.com/embed/' + account + '/song/' + slug,
     }))
-    .filter((t) => searchMatches(query, [t.artist, t.title]) &&
+    .filter((t) => (searchMatches(query, [t.artist, t.title]) ||
+      (t.id.startsWith('audiomack:yanblock/') && norm(query).replaceAll(' ', '') === 'yanblock') ||
+      (t.id.startsWith('audiomack:theyounggypsy/') && norm(query).replaceAll(' ', '') === 'jcreyes')) &&
       !blocks.some((b) => b === t.id || (!!b.trim() && nameMatches(t.artist, b))))
 }
 
@@ -47,29 +50,35 @@ export function EmbeddedSongs({ songs }: { songs: EmbeddedSong[] }) {
   // The provider does not supply reliable explicit-content flags for this pilot.
   if (!device.explicit || s.prefs.clean || !songs.length) return null
   return (
-    <section className="referenceList" aria-label="Audio integrado de Audiomack">
-      <h2>Canciones · Audiomack</h2>
+    <section className="embeddedSongs" aria-label="Audio integrado de Audiomack">
+      <div className="embeddedHeading">
+        <h3>Audiomack</h3>
+        <span className="badge">{songs.length} canciones</span>
+      </div>
       <p className="subtle">
-        Reproductor oficial dentro de WAVE · catálogo piloto · puede haber anuncios o restricciones del proveedor.
+        Reproductor oficial dentro de WAVE · puede haber anuncios o restricciones del proveedor.
       </p>
-      {songs.map((t) => (
-        <button className="recordLink" type="button" key={t.id}
-          aria-label={'Abrir reproductor de ' + t.title + ' · ' + t.artist}
-          onClick={() => {
-            if (p.playing) p.toggle()
-            select(t)
-          }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left' }}>
-            <Art />
-            <span><b>{t.title}</b><small>{t.artist}</small></span>
-          </span>
-          <span style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <small>{time(t.seconds)}</small><Play size={18} />
-          </span>
-        </button>
-      ))}
+      <div className="embeddedList">
+        {songs.map((t) => (
+          <button className="embeddedSong" type="button" key={t.id}
+            aria-label={'Abrir reproductor de ' + t.title + ' · ' + t.artist}
+            onClick={() => {
+              if (p.playing) p.toggle()
+              select(t)
+            }}>
+            <span className="embeddedArt" aria-hidden="true"><Disc3 size={22} /></span>
+            <span className="embeddedInfo">
+              <b title={t.title}>{t.title}</b>
+              <small title={t.artist}>{t.artist}</small>
+            </span>
+            <span className="embeddedSource" aria-hidden="true">Audiomack</span>
+            <span className="embeddedDuration">{time(t.seconds)}</span>
+            <span className="embeddedPlay" aria-hidden="true"><Play size={18} /></span>
+          </button>
+        ))}
+      </div>
       {selected && (
-        <Modal title={selected.title + ' · Audiomack'} close={() => select(null)}>
+        <Modal title={selected.title + ' · Audiomack'} close={() => select(null)} className="embeddedDialog">
           <p>{selected.artist}</p>
           <p className="subtle">Pulsa reproducir en el reproductor oficial. Audiomack controla la disponibilidad, privacidad y publicidad; no entra en la cola de audio nativa.</p>
           <iframe
@@ -77,7 +86,7 @@ export function EmbeddedSongs({ songs }: { songs: EmbeddedSong[] }) {
             src={selected.embed}
             width="100%"
             height={252}
-            style={{ border: 0, display: 'block' }}
+            className="embeddedFrame"
             allow="autoplay; encrypted-media"
             referrerPolicy="strict-origin-when-cross-origin"
           />
