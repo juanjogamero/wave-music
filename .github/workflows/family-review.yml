@@ -1,4 +1,4 @@
-name: Preparar revisión familiar privada
+name: Preparar revisión familiar solo audio
 on:
   push:
     branches: [catalogo-spotify-youtube]
@@ -37,7 +37,7 @@ jobs:
           npm run build
           node scripts/check-pages.ts
           node scripts/check-family.ts
-          printf '{"revision":"%s","edition":"family-preview","catalog":"partial","liveAuthentication":"user-confirmed-previous-revision","artistApi":"installed-health-verified","audioOnlyPreview":true}\n' "$GITHUB_SHA" > dist/review-version.json
+          printf '{"revision":"%s","edition":"family-preview","catalog":"partial","liveAuthentication":"user-confirmed-previous-revision","artistApi":"installed-health-verified","audioOnly":true,"bitrateSelection":"unavailable","dataSaver":true}\n' "$GITHUB_SHA" > dist/review-version.json
       - uses: actions/upload-artifact@v4
         with:
           name: wave-family-preview
