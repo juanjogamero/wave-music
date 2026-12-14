@@ -202,7 +202,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       {searching && personal && <div className="actions"><a className="btn" href={q?'#audio/'+encodeURIComponent(q):'#audio'}>Música con audio disponible en WAVE</a></div>}
       {searching && q && (tab==='Todo'||tab==='Canciones') && <PlayableCatalog key={q} query={q} versions={versions}/>}
       {searching && q && tab !== 'Playlists' && <OpenCatalog key={q+'|'+tab} query={q} tab={tab} findAudio={entry => findCatalogAudio(entry,rows)?.id} playAudio={id => {const v=rows.find(item=>item.id===id); if(v) play(v)}} playLinked={play}/>}
-      {direct && <button className="btn" onClick={()=>play(rows.find(v=>v.id===direct)||{id:direct,title:'Publicación de YouTube',artist:'YouTube',channel:'YouTube',channelId:'',date:''})}>Reproducir enlace en WAVE</button>
+      {direct && <button className="btn" onClick={()=>play(rows.find(v=>v.id===direct)||{id:direct,title:'Publicación de YouTube',artist:'YouTube',channel:'YouTube',channelId:'',date:''})}>Reproducir enlace en WAVE</button>}
       {loading && !matches.length ? <Loading /> : error && !matches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
         {home && hero && <section className="hero waveCatalogHero">
           <img className="heroBG" src={thumbnail(hero)} alt="" />
