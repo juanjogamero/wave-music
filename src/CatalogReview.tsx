@@ -46,6 +46,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
   const [historyStatus, setHistoryStatus] = useState('')
   const [historyBusy, setHistoryBusy] = useState(false)
   const [selected, setSelected] = useState<Video>()
+  const [playbackError,setPlaybackError]=useState('')
   const home = view === 'home', explore = view === 'explore', radar = view === 'radar'
   const artistPage = view === 'artist'
   const searching = !home && !explore && !radar && !artistPage
@@ -136,7 +137,8 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
   const direct = videoId(q)
   const thumbnail = (v: Video) => 'https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg'
   const play = (v: Video) => {
-    if (v.embeddable === false) { window.open('https://music.youtube.com/watch?v=' + v.id, '_blank', 'noopener,noreferrer'); return }
+    if (v.embeddable === false) { setPlaybackError('Esta publicación no permite reproducción dentro de WAVE.'); return }
+    setPlaybackError('')
     setSelected(v)
   }
   const artistCards = [...new Map((q ? matches : musicCandidates(rows, '')).map(v => [v.artist, v])).values()]
@@ -193,13 +195,14 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       </>}
       {home && <div className="chips"><button className="picked" onClick={() => setVersions(false)}>Todo</button><button onClick={() => search('')}>Música</button><button className={versions ? 'picked' : ''} onClick={() => setVersions(!versions)}>Remixes</button></div>}
       {selected && isVideo(selected.id) && <section ref={playerRef} className="waveCatalogPlayer stack" aria-label="Reproductor de YouTube"><div className="line"><div><h3>{selected.title}</h3><small>{selected.artist} · YouTube</small></div><button className="icon" aria-label="Cerrar reproductor" onClick={() => setSelected(undefined)}><X /></button></div><iframe title={'Reproductor oficial de ' + selected.title} src={'https://www.youtube-nocookie.com/embed/' + selected.id} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /><a className="btn" href={'https://music.youtube.com/watch?v=' + selected.id} target="_blank" rel="noreferrer">Abrir en YouTube Music <ExternalLink size={15}/></a></section>}
+      {playbackError && <p role="status">{playbackError}</p>}
       {liveQuery === q && liveStatus && <p role="status">{liveStatus}</p>}
       {historyQuery === q && historyStatus && <p role="status">{historyStatus}</p>}
       {searching && q && <div className="actions">{personal && knownChannel && !!key.trim() && <button className="btn" disabled={historyBusy} onClick={() => void searchHistory()}>{historyBusy ? 'Consultando histórico…' : 'Cargar histórico del artista'}</button>}</div>}
       {searching && personal && <div className="actions"><a className="btn" href={q?'#audio/'+encodeURIComponent(q):'#audio'}>Música con audio disponible en WAVE</a></div>}
       {searching && q && (tab==='Todo'||tab==='Canciones') && <PlayableCatalog key={q} query={q} versions={versions}/>}
-      {searching && q && tab !== 'Playlists' && <OpenCatalog key={q+'|'+tab} query={q} tab={tab} findAudio={entry => findCatalogAudio(entry,rows)?.id} playAudio={id => {const v=rows.find(item=>item.id===id); if(v) play(v)}}/>}
-      {direct && <a className="btn" href={'https://www.youtube.com/watch?v=' + direct} target="_blank" rel="noreferrer">Abrir enlace en YouTube</a>}
+      {searching && q && tab !== 'Playlists' && <OpenCatalog key={q+'|'+tab} query={q} tab={tab} findAudio={entry => findCatalogAudio(entry,rows)?.id} playAudio={id => {const v=rows.find(item=>item.id===id); if(v) play(v)}} playLinked={play}/>}
+      {direct && <button className="btn" onClick={()=>play(rows.find(v=>v.id===direct)||{id:direct,title:'Publicación de YouTube',artist:'YouTube',channel:'YouTube',channelId:'',date:''})}>Reproducir enlace en WAVE</button>
       {loading && !matches.length ? <Loading /> : error && !matches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
         {home && hero && <section className="hero waveCatalogHero">
           <img className="heroBG" src={thumbnail(hero)} alt="" />
