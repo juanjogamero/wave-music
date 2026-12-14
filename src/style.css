@@ -2255,3 +2255,38 @@ a.recordLink:hover {
   .waveCatalog .waveCatalogCard .roundPlay svg { width: 15px; height: 15px; }
   .waveCatalogSectionTitle { flex-wrap: nowrap; }
 }
+
+/* Artist detail, using WAVE's existing palette and responsive content area. */
+.waveArtistBack { display:flex; align-items:center; gap:8px; color:var(--muted); margin:4px 0 16px; }
+.waveArtistBack:hover { color:var(--fg); }
+.waveArtistHero { display:flex; align-items:flex-end; gap:clamp(18px,3cqw,42px); min-height:245px; padding:clamp(22px,4cqw,48px); border-radius:12px; background:linear-gradient(135deg,#24473d,#132522 60%,#121313); color:#fff; }
+.waveArtistPortrait { flex:none; width:clamp(128px,22cqw,230px); aspect-ratio:1; object-fit:cover; border-radius:50%; box-shadow:0 12px 40px #0005; }
+.waveArtistPlaceholder { display:grid; place-items:center; background:#34594e; color:#b8e4d3; }
+.waveArtistIdentity { min-width:0; }
+.waveArtistIdentity .eyebrow { font-size:11px; font-weight:750; letter-spacing:.12em; color:#b9e8d6; }
+.waveArtistIdentity h1 { font-size:clamp(36px,7cqw,86px); font-weight:820; letter-spacing:-.055em; line-height:1.04; margin:9px 0 15px; overflow-wrap:anywhere; }
+.waveArtistIdentity p { color:#eee; font-weight:550; margin:0 0 4px; }
+.waveArtistIdentity small { color:#b9c9c4; }
+.waveArtistActions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:22px 0 28px; }
+.waveArtistLatest { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:18px; border-radius:10px; background:var(--layer); margin:0 0 25px; }
+.waveArtistLatest > div { min-width:0; }
+.waveArtistLatest h2 { font-size:18px; margin:0 0 8px; }
+.waveArtistLatest p { font-weight:650; overflow-wrap:anywhere; }
+.waveArtistLatest small { display:block; color:var(--muted); margin:6px 0 12px; }
+.waveArtistLatest .art { width:clamp(95px,17cqw,160px); }
+.waveArtistSort { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
+.waveArtistSort select { max-width:160px; }
+.waveArtistAbout { border-radius:10px; background:var(--layer); padding:22px; margin:26px 0; }
+.waveArtistAbout p { white-space:pre-line; overflow-wrap:anywhere; }
+.waveArtistAbout small { color:var(--muted); }
+@container (max-width:600px) {
+  .waveArtistHero { flex-direction:column; align-items:flex-start; min-height:0; padding:22px; gap:16px; }
+  .waveArtistPortrait { width:135px; align-self:center; }
+  .waveArtistIdentity h1 { font-size:38px; }
+  .waveArtistActions { gap:8px; margin:15px 0 20px; }
+  .waveArtistActions .btn { font-size:12px; padding:9px 12px; }
+  .waveArtistLatest { padding:13px; gap:12px; }
+  .waveArtistLatest .art { width:88px; }
+  .waveArtistSort span { display:none; }
+  .waveArtistSort select { max-width:132px; }
+}
