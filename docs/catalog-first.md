@@ -36,3 +36,15 @@ Referencias oficiales consultadas:
 ## Cambios de esta rama
 
 Se corrige el fallo de normalización con género ausente, se amplían las consultas de perfiles y se añade paginación de discografías Audius en las ediciones personal y servidor. Se conserva la base de biblioteca y los permisos de transporte. La primera CI de PR #1 registró 52/53 pruebas y falló por el género ausente; la siguiente ejecución debe verificar la corrección. La cobertura comercial y las pruebas en dispositivos reales siguen pendientes.
+
+## Comprobación externa puntual · 14/12/2026
+
+Consultas HTTP de lectura a la API pública de Audius: users/search y tracks/search con limit=24 por artista. En cada caso se recibieron 24 resultados en ambos endpoints. Se comparó el nombre del perfil o del publicador con el artista solicitado, ignorando mayúsculas, tildes y espacios. La consulta comercial a iTunes Search (ES, entity=song, limit=20) devolvió 20 fichas por artista.
+
+| Artista | Perfiles Audius de nombre exacto | Pistas Audius de publicador exacto | Fichas iTunes con artista exacto |
+|---|---:|---:|---:|
+| JC Reyes | 0/24 | 0/24 | 4/20 |
+| Yan Block | 0/24 | 0/24 | 2/20 |
+| Estopa | 0/24 | 0/24 | 19/20 |
+
+Se observaron versiones de terceros y coincidencias irrelevantes en Audius. No se comprobó reproducción ni derechos de esas grabaciones, y la muestra de primeras páginas no demuestra ausencia total en el proveedor. Las fichas de iTunes tampoco validan identidad por ISRC ni audio. La diferencia confirma que ampliar solo las consultas de Audius no resuelve el objetivo comercial.
