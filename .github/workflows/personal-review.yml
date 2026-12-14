@@ -32,7 +32,7 @@ jobs:
           BASE_PATH=/wave-music/ npm run build -- --mode personal
           node scripts/check-pages.ts
           node scripts/check-personal.ts
-          node scripts/check-open-live.ts
+          node scripts/check-open-live.ts # Prueba real con espera de cortesía ante HTTP 503
           printf '{"revision":"%s","catalog":"partial"}\n' "$GITHUB_SHA" > dist/review-version.json
       - name: Guardar compilación verificada
         uses: actions/upload-artifact@v4
