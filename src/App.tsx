@@ -226,7 +226,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
   )
   const body = () => {
     if (show('music-artist')) return <CatalogReview view="artist" artistId={id} />
-    if (show('catalog-review') || (personal && ['home', 'search', 'explore', 'youtube', 'radar'].includes(section))) return <CatalogReview view={section} />
+    if (show('catalog-review') || (!personal && s.available.youtube && show('search')) || (personal && ['home', 'search', 'explore', 'youtube', 'radar'].includes(section))) return <CatalogReview view={section} />
     if (show('home')) return <Home />
     if (show('explore') || show('search') || show('youtube'))
       return <SearchPage explore={show('explore')} />
