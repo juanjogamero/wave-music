@@ -75,8 +75,9 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
         setLiveRows(prev => more ? [...new Map([...prev, ...found].map(v => [v.id, v])).values()] : found)
         setNextToken(typeof data.nextPageToken === 'string' ? data.nextPageToken : '')
       } else {
-        const result = await api<{ videos: Video[] }>('catalog?' + new URLSearchParams({ source: 'YouTube', q }))
-        setLiveRows(result.videos)
+        const result = await api<{ videos: Video[]; nextPageToken?: string }>('catalog?' + new URLSearchParams({ source: 'YouTube', q, ...(more && liveQuery === q && nextToken ? {pageToken: nextToken} : {}) }))
+        setLiveRows(prev => more ? [...new Map([...prev, ...result.videos].map(v => [v.id,v])).values()] : result.videos)
+        setNextToken(result.nextPageToken || '')
       }
       setLiveStatus('Consulta completada. Los resultados son publicaciones musicales, no grabaciones verificadas.')
     } catch (e) {
@@ -227,7 +228,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
         {searching && q && tab === 'Álbumes' && <Empty text="El índice de YouTube no proporciona discografías ni portadas de álbum verificadas." />}
         {searching && q && tab === 'Playlists' && <Empty text="No hay listas de reproducción de YouTube indexadas. Tus listas se encuentran en Biblioteca." />}
         {personal && historyQuery === q && historyToken && <button className="btn" disabled={historyBusy || !key.trim()} onClick={() => void searchHistory(true)}>Cargar publicaciones más antiguas</button>}
-        {personal && liveQuery === q && nextToken && <button className="btn" disabled={liveBusy || !key.trim()} onClick={() => void searchLive(true)}>Más resultados de YouTube API</button>}
+        {liveQuery === q && nextToken && <button className="btn" disabled={liveBusy || (personal && !key.trim())} onClick={() => void searchLive(true)}>Más resultados de YouTube API</button>}
       </>}
       <details className="waveCatalogSettings"><summary>Catálogo y conexiones</summary>
         <p>Catálogo parcial de YouTube. Las imágenes son miniaturas de publicaciones, no portadas de álbum verificadas. El reproductor oficial es visible y puede incluir anuncios o restricciones.</p>
