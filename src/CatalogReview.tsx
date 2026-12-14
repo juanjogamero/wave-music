@@ -26,7 +26,7 @@ export function musicCandidates(items: Video[], query: string, versions = false)
 
 let sessionApiKey = ''
 let sessionSearchAccess = ''
-const searchGateway = (()=>{try{const u=new URL(import.meta.env.VITE_WAVE_SEARCH_URL||'');return u.protocol==='https:' && u.hostname.endsWith('.vercel.app') && u.pathname==='/api/search' && !u.username && !u.password && !u.search && !u.hash?u.toString():''}catch{return ''}})()
+const searchGateway = (()=>{try{const u=new URL(import.meta.env.VITE_WAVE_SEARCH_URL||'');return u.protocol==='https:' && u.pathname==='/api/search' && !u.username && !u.password && !u.search && !u.hash?u.toString():''}catch{return ''}})()
 export function CatalogReview({ view = 'search', artistId = '' }: { view?: string; artistId?: string }) {
   const { query, search, s } = useWave()
   const [rows, setRows] = useState<Video[]>([])
