@@ -34,7 +34,7 @@ export async function mb(path: string, params: Record<string,string>, signal: Ab
     last=Date.now()
     const response=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)]),credentials:'omit',referrerPolicy:'strict-origin-when-cross-origin'})
     if(!response.ok) {
-      if(response.status===429 || response.status===503) blockedUntil=Date.now()+Math.max(30,Number(response.headers.get('Retry-After'))||0)*1000
+      if(response.status===429 || response.status===503) blockedUntil=Date.now()+Math.max(60,Number(response.headers.get('Retry-After'))||0,(Date.parse(response.headers.get('Retry-After')||'')-Date.now())/1000||0)*1000
       throw Error('MusicBrainz: HTTP '+response.status)
     }
     const data=await response.json()
@@ -67,10 +67,10 @@ export async function artistReleases(id:string,offset:number,signal:AbortSignal)
 }
 export async function artistRecordings(id:string,offset:number,signal:AbortSignal) {
   if(!validId(id)) throw Error('Artista inválido')
-  const data=await mb('recording',{artist:id,inc:'artist-credits+releases+isrcs',limit:String(pageSize),offset:String(offset)},signal)
+  const data=await mb('recording',{query:'arid:'+id,limit:String(pageSize),offset:String(offset)},signal)
   const raw=data.recordings
   if(!Array.isArray(raw)) throw Error('Respuesta inesperada')
-  return {rows:raw.map((x:any)=>mapEntry(x,'recording')).filter(Boolean) as Entry[],next:offset+raw.length,more:raw.length>0&&offset+raw.length<Number(data['recording-count'])}
+  return {rows:raw.map((x:any)=>mapEntry(x,'recording')).filter(Boolean) as Entry[],next:offset+raw.length,more:raw.length>0&&offset+raw.length<Number(data.count)}
 }
 export async function albumTracks(id:string,signal:AbortSignal) {
   if(!validId(id)) throw Error('Álbum inválido')
