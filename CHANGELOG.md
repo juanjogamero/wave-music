@@ -26,3 +26,10 @@ Se incorpora la API IFrame de YouTube y el índice de publicaciones por canal a 
 ## Búsqueda única de audio · 14 de diciembre de 2026
 
 Un solo buscador musical en Pages, detección de versiones, fichas opcionales, retirada del reproductor de vídeo y compatibilidad con enlaces antiguos.
+
+## Corrección de relevancia del catálogo · 14 de diciembre de 2026
+
+- Coincidencias por palabras completas, prioridad del artista y título exactos y exclusión de podcasts de búsquedas musicales ordinarias.
+- Índice dedicado de usuarios de Audius si falta una coincidencia exacta; se conservan resultados anteriores si falla esta consulta suplementaria.
+- Fichas comerciales externas automáticas de canciones, artistas y álbumes. No entran en la cola ni se consideran audio validado.
+- Se preservan los IDs, la biblioteca, la resolución de audio y los requisitos de elegibilidad. Se añaden pruebas unitarias de regresión; validación en CI y cobertura real pendientes.
