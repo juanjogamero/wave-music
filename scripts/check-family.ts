@@ -26,6 +26,7 @@ try{
   for(const width of [390,1440]){
     const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
     const errors:string[]=[]
+    let youtubeCalls=0
     page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(()=>sessionStorage.setItem('wave.auth','qa-session-only'))
     await page.route('https://**/*',r=>r.abort())
@@ -38,11 +39,12 @@ try{
       if(u.pathname.endsWith('/state'))data={me:{id:'qa',name:'QA',email:'qa@example.test',role:'admin',code:'qa'},prefs:defaults,likes:[],follows:[],lists:[],friends:[],invites:[],sent:[],inbox:[],outbox:[],plays:[],tracks:[],rooms:[],circles:[],rev:0,available:{audius:true,musicbrainz:false,youtube:true}}
       else if(u.pathname.endsWith('/radar'))data=[]
       else if(u.pathname.endsWith('/catalog')&&u.searchParams.get('source')==='YouTube'){
+        youtubeCalls++
         if(u.searchParams.has('channelId')){
           expect(u.searchParams.get('channelId')).toBe(channel)
           data=u.searchParams.has('pageToken')?{videos:[second]}:{videos:[album],nextPageToken:'nextQA'}
         }else data={videos:[video('aaaaaaaaaaa',artist,'Otro artista',other),video('bbbbbbbbbbb',artist+' instrumental','Otro canal',other),first,video('ccccccccccc','Otra canción','Otro canal',other)]}
-      }else if(u.pathname.endsWith('/catalog'))data={tracks:[]}
+      }else if(u.pathname.endsWith('/catalog'))data={tracks:u.searchParams.get('q')==='Audio QA'?[{id:'a'.repeat(32),ref:'audioqa',artistId:'qa',artist:'Grupo QA',title:'Audio QA',source:'Audius',seconds:120,free:true,status:'playable',territory:'Prueba',date:'2026-01-01',year:2026,version:'original',genre:'Pop',link:'https://audius.co/qa'}]:[]}
       return r.fulfill({json:data,headers})
     })
     await page.goto(url+'#search/'+encodeURIComponent(artist))
@@ -64,7 +66,14 @@ try{
     await page.reload()
     await expect(page.getByRole('heading',{name:artist,exact:true})).toBeVisible()
     await expect(page.locator('.waveSongRow').getByRole('button',{name:album.title,exact:true})).toBeVisible()
-    expect(errors).toEqual([])
+    const previousCalls=youtubeCalls
+    await page.goto(url+'#audio/'+encodeURIComponent('Audio QA'))
+    await expect(page.getByRole('heading',{name:'Solo audio',exact:true})).toBeVisible()
+    await expect(page.getByText('Audio QA',{exact:true}).first()).toBeVisible()
+    await expect(page.locator('iframe')).toHaveCount(0)
+    await expect(page.getByText('Ver también fichas sin audio',{exact:true})).toHaveCount(0)
+    expect(youtubeCalls).toBe(previousCalls)
+        expect(errors).toEqual([])
     await page.close()
     console.log('Revisión familiar: búsqueda, artista, paginación y reproductor a '+width+' px')
   }
