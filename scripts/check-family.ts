@@ -27,7 +27,7 @@ try{
     const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
     const errors:string[]=[]
     let youtubeCalls=0, audioCalls=0
-    page.on('pageerror',e=>errors.push(e.message))
+    page.on('pageerror',e=>{errors.push(e.message);console.error('Error de navegador:',e.message)})
     await page.addInitScript(()=>sessionStorage.setItem('wave.auth','qa-session-only'))
     await page.route('https://**/*',r=>r.abort())
     await page.routeWebSocket('wss://wave-api.depofibra.es/api/live',ws=>ws.onMessage(()=>{}))
@@ -46,7 +46,7 @@ try{
       if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers})
       let data:any={}
       if(u.pathname.endsWith('/state'))data={me:{id:'qa',name:'QA',email:'qa@example.test',role:'admin',code:'qa'},prefs:defaults,likes:[],follows:[],lists:[],friends:[],invites:[],sent:[],inbox:[],outbox:[],plays:[],tracks:[],rooms:[],circles:[],rev:0,available:{audius:true,musicbrainz:false,youtube:true}}
-      else if(u.pathname.endsWith('/radar'))data=[]
+      else if(u.pathname.endsWith('/radar')||u.pathname.endsWith('/sessions'))data=[]
       else if(u.pathname.includes('/stream/'))data={urls:['https://audio.example.test/qa.wav'],status:'playable',source:'Audius'}
       else if(u.pathname.endsWith('/catalog')&&u.searchParams.get('source')==='YouTube'){
         youtubeCalls++
