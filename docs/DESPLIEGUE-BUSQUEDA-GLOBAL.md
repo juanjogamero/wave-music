@@ -1,13 +1,16 @@
-# Búsqueda global WAVE — servicio independiente
+# Búsqueda global WAVE — GitHub Pages + VPS existente
 
-La edición pública estática no ejecuta el backend. Este servicio permite consultar la API oficial de YouTube bajo demanda desde WAVE sin publicar la clave en JavaScript. No ofrece el catálogo de Spotify ni garantiza todas las grabaciones. El reproductor sigue siendo la inserción oficial visible de YouTube.
+La interfaz continúa en GitHub Pages. El VPS ejecuta solo el servicio de búsqueda oficial y no almacena ni retransmite audio. El reproductor visible de YouTube entrega el contenido directamente al navegador. No se requiere Vercel ni un alojamiento adicional.
 
-## Despliegue
-- Crear un proyecto Vercel Hobby, para uso personal no comercial, desde esta rama, con directorio raíz `hosting/search-gateway`.
-- Configurar como secretos del servidor `YOUTUBE_KEY` (credencial ya existente en GitHub Actions) y `WAVE_SEARCH_ACCESS` (código independiente y aleatorio para los usuarios autorizados).
-- Configurar la variable de repositorio `WAVE_SEARCH_URL` con la URL HTTPS comprobada del endpoint `https://<proyecto>.vercel.app/api/search`. Nunca introducir YOUTUBE_KEY en una variable VITE_.
-- Probar que una consulta sin código devuelve 403 y una consulta autorizada devuelve vídeos musicales insertables y paginación. Verificar límites de YouTube, coste cero del plan y controles de acceso.
-- La clave de servidor y el código deben mantenerse fuera del repositorio. La disponibilidad de Vercel y la cuenta aún no se han confirmado. No se ha desplegado el servicio ni se ha contratado un plan de pago.
-- Google aplica una cuota al proyecto. Una aplicación privada puede agotar la cuota y debe mostrar el error, no rotar claves ni evadir restricciones.
+## Despliegue pendiente
+- Usar un directorio aislado del VPS existente, después de comprobar capacidad, puerto 18788 libre y proxy HTTPS. El contenedor de `hosting/search-gateway/compose.yaml` publica únicamente en loopback. Presupuesto configurado: 128 MiB y 0,25 CPU.
+- Mantener `YOUTUBE_KEY` y `WAVE_SEARCH_ACCESS` (código independiente aleatorio de al menos 24 caracteres) en un archivo privado .env fuera del control de versiones; no transmitirlos por chat ni registrarlos. Comprobar restricciones de la clave para el servidor. No hay acceso de despliegue confirmado al VPS.
+- Configurar el proxy HTTPS existente para el nombre DNS autorizado y la ruta /api/search hacia 127.0.0.1:18788. No sustituir la configuración de otros sitios. Comprobar certificados y configuración del proxy antes de recargar. No publicar el puerto Node directamente.
+- Comprobar /health local, petición sin código (403), petición autorizada y preflight de CORS desde el origen de Pages. No declarar el servicio operativo hasta comprobar una búsqueda real desde WAVE.
+- Configurar la variable pública de repositorio WAVE_SEARCH_URL con la URL HTTPS comprobada del endpoint /api/search. Nunca poner una clave en una variable VITE_. Recompilar y validar la edición personal.
+- El código familiar se mantiene en memoria de la sesión. No es un sistema de cuentas completo. El proyecto conserva los límites de cuota de YouTube; no promete todo el catálogo de Spotify ni reproducción sin publicidad.
+- MusicBrainz y Cover Art Archive siguen siendo fuentes complementarias. Spotify requiere autorización para integrar su contenido con streams de otra plataforma.
 
-`node --test hosting/search-gateway/tests/search.test.mjs` prueba el servicio con respuestas simuladas.
+No se ha instalado nada en el VPS ni contratado alojamiento. La configuración de Vercel anterior queda opcional y no es necesaria.
+
+Prueba de lógica del gateway: `node --test hosting/search-gateway/tests/search.test.mjs`.
