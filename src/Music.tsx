@@ -951,34 +951,60 @@ export function Collection({ page }: { page: string }) {
     [busy, wait] = useState(false),
     [folder, pick] = useState(''),
     [history, setHistory] = useState<any[]>([]),
-    [fault, setFault] = useState('')
+    [fault, setFault] = useState(''),
+    [artistPage, setArtistPage] = useState({ route: '', offset: 0, more: false })
   const collection = s.lists.find((l) => l.id === id)
   useEffect(() => {
-    if (kind === 'archive' && id && personal) {
-      wait(true)
-      api('archive/' + id)
-        .then((x) => set(x.tracks))
-        .catch((e) => setFault(e.message))
-        .finally(() => wait(false))
+    let active = true
+    set([])
+    setMeta(undefined)
+    setFault('')
+    setArtistPage({ route: page, offset: 0, more: false })
+    const endpoint = kind === 'archive' && id && personal
+      ? 'archive/' + id
+      : kind === 'set' && id ? 'catalog?set=' + encodeURIComponent(id)
+      : kind === 'artist' && aid
+        ? 'catalog?source=' + encodeURIComponent(id) + '&artist=' + encodeURIComponent(aid)
+        : ''
+    if (!endpoint) {
+      wait(false)
+      return
     }
-    if (kind === 'set' && id) {
-      wait(true)
-      api('catalog?set=' + encodeURIComponent(id))
-        .then((x) => {
-          setMeta(x)
-          set(x.tracks)
-        })
-        .catch((e) => setFault(e.message))
-        .finally(() => wait(false))
-    }
-    if (kind === 'artist' && aid) {
-      wait(true)
-      api('catalog?source=' + encodeURIComponent(id) + '&artist=' + encodeURIComponent(aid))
-        .then((x) => set(x.tracks))
-        .catch((e) => setFault(e.message))
-        .finally(() => wait(false))
-    }
+    wait(true)
+    api(endpoint)
+      .then((x) => {
+        if (!active) return
+        setMeta(x)
+        set(x.tracks)
+        setArtistPage({ route: page, offset: 24,
+          more: kind === 'artist' && id === 'Audius' && x.tracks.length >= 24 })
+      })
+      .catch((e) => { if (active) setFault(e.message) })
+      .finally(() => { if (active) wait(false) })
+    return () => { active = false }
   }, [page])
+  useEffect(() => {
+    if (kind !== 'artist' || id !== 'Audius' || !aid ||
+      artistPage.route !== page || artistPage.offset <= 24) return
+    let active = true
+    wait(true)
+    setFault('')
+    api('catalog?' + new URLSearchParams({
+      source: id, artist: aid, offset: String(artistPage.offset - 24),
+    }))
+      .then((x) => {
+        if (!active) return
+        set((prev) => unique([...prev, ...x.tracks]))
+        setArtistPage((prev) => ({ ...prev, more: x.tracks.length >= 24 }))
+      })
+      .catch((e) => {
+        if (!active) return
+        setFault(e.message)
+        setArtistPage((prev) => ({ ...prev, more: false }))
+      })
+      .finally(() => { if (active) wait(false) })
+    return () => { active = false }
+  }, [page, artistPage.route, artistPage.offset])
   const byIds = (ids: string[]) => ids.map((k) => all.find((t) => t.id === k)!).filter(Boolean)
   if (personal && kind === 'open') return <Outside q="" />
   if (personal && kind === 'mix')
@@ -1172,6 +1198,12 @@ export function Collection({ page }: { page: string }) {
         {fault && <p role="alert">{fault}</p>}
         <h2>Canciones</h2>
         <Rows tracks={tracks} />
+        {artistPage.route === page && artistPage.more && (
+          <button className="btn" disabled={busy}
+            onClick={() => setArtistPage((prev) => ({ ...prev, offset: prev.offset + 24 }))}>
+            Cargar más canciones
+          </button>
+        )}
       </>
     )
   }
