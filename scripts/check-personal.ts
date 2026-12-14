@@ -115,6 +115,8 @@ try {
       const recording={id:tid,title:'Canción Global QA','artist-credit':credit,length:180000,releases:[{id:rid,title:group.title,'release-group':group}]}
       let json:any={}
       if(path.endsWith('/recording'))json={count:2,'recording-count':2,recordings:[u.searchParams.get('offset')==='0'?recording:{...recording,id:tid2,title:'Segunda canción QA'}]}
+      else if(path.endsWith('/recording/'+tid))json={relations:[{'type-id':'7e41ef12-a124-4324-afdb-fdbae687a89c',url:{resource:'https://www.youtube.com/watch?v=zzzzzzzzzzz'}}]}
+      else if(path.endsWith('/recording/'+tid2))json={relations:[]}
       else if(path.endsWith('/artist'))json={count:1,artists:[{id:aid,name:'Artista Global QA'}]}
       else if(path.endsWith('/artist/'+aid))json={relations:[]}
       else if(path.endsWith('/release-group'))json={count:1,'release-group-count':1,'release-groups':[group]}
@@ -127,10 +129,14 @@ try {
     const open=page.getByRole('region',{name:'Catálogo musical abierto'})
     await expect(open.getByRole('link',{name:'Canción Global QA',exact:true})).toBeVisible({timeout:15000})
     await expect(open.getByRole('img',{name:'Portada de Canción Global QA'})).toHaveAttribute('src','https://coverartarchive.org/release-group/'+gid+'/front-250')
-    await expect(open.getByText('Audio no disponible',{exact:true})).toBeVisible()
+    await open.getByRole('button',{name:'Comprobar audio',exact:true}).click()
+    await expect(page.locator('iframe')).toHaveAttribute('src','https://www.youtube-nocookie.com/embed/zzzzzzzzzzz',{timeout:15000})
+    await page.getByRole('button',{name:'Cerrar reproductor'}).click()
     await expect(open.getByRole('link',{name:'Buscar audio',exact:true})).toHaveCount(0)
     await open.getByRole('button',{name:'Más resultados del catálogo'}).click()
     await expect(open.getByRole('link',{name:'Segunda canción QA',exact:true})).toBeVisible({timeout:15000})
+    await open.locator('.waveOpenRow').filter({hasText:'Segunda canción QA'}).getByRole('button',{name:'Comprobar audio',exact:true}).click()
+    await expect(open.getByText('Audio no disponible',{exact:true})).toBeVisible({timeout:15000})
     await page.getByRole('button',{name:'Artistas',exact:true}).click()
     await open.getByRole('button',{name:'Ver ficha',exact:true}).click({timeout:15000})
     await expect(open.getByRole('heading',{name:'Artista Global QA',exact:true})).toBeVisible()
