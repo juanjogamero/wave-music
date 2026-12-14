@@ -16,6 +16,12 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+      - name: Recuperar índice previamente publicado
+        run: |
+          if git ls-remote --exit-code origin refs/heads/youtube-data; then
+            git fetch --depth=1 origin youtube-data
+            git show FETCH_HEAD:youtube.json > public/youtube.json
+          fi
       - name: Leer publicaciones
         env:
           YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
