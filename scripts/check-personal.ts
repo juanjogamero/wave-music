@@ -101,9 +101,6 @@ try {
     await page.getByRole('button', { name: 'Incluir versiones y remixes' }).click()
     await expect(rows).toHaveCount(3)
     await expect(rows.filter({ hasText: 'Remix' })).toHaveCount(1)
-    await page.goto(url + '#youtube/JC%20Reyes')
-    await expect(page.getByText(/Sin audio disponible/)).toBeVisible()
-    await expect(page.locator('iframe,.videoGrid')).toHaveCount(0)
     await page.route('https://itunes.apple.com/**', (r) =>
       r.fulfill({
         json: {
@@ -111,14 +108,23 @@ try {
             {
               trackId: 1,
               trackName: 'Solo ficha QA',
-              artistName: 'QA',
+              artistName: 'JC Reyes',
+              artistId: 100,
+              artistViewUrl: 'https://music.apple.com/es/artist/qa/100',
               trackViewUrl: 'https://music.apple.com/es/',
             },
           ],
         },
       }),
     )
-    await page.getByRole('button', { name: 'Ver también fichas sin audio' }).click()
+    await page.goto(url + '#youtube/JC%20Reyes')
+    await expect(page.getByText(/Sin audio disponible/)).toBeVisible()
+    await expect(page.locator('iframe,.videoGrid')).toHaveCount(0)
+    await expect(page.getByText('Solo ficha QA')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: 'Ocultar fichas externas' })).toBeVisible()
+    await page.getByRole('button', { name: 'Ocultar fichas externas' }).click()
+    await expect(page.getByText('Solo ficha QA')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Ver fichas externas' }).click()
     await expect(page.getByText('Solo ficha QA')).toBeVisible()
     await expect(rows).toHaveCount(0)
     await expect
