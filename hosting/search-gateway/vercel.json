@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "buildCommand": "",
+  "installCommand": "",
+  "functions": {
+    "api/search.mjs": {
+      "maxDuration": 30
+    }
+  }
+}
