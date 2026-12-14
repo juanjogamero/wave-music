@@ -34,6 +34,7 @@ import type { Data, PageContext } from './context.ts'
 import { useEngine, Player, Queue } from './player.tsx'
 import { Art, Brand, Icon, Modal, Loading } from './ui.tsx'
 import { Home, SearchPage, Collection, TrackMenu, ListEdit, Rows } from './Music.tsx'
+import { CatalogReview } from './CatalogReview.tsx'
 const Community = lazy(() => import('./Community.tsx')),
   Account = lazy(() => import('./Account.tsx')),
   Studio = lazy(() => import('./Studio.tsx')),
@@ -50,6 +51,7 @@ const route = () => location.hash.slice(1) || 'home'
 const nav = [
   ['home', 'Inicio', House],
   ['explore', 'Explorar', Compass],
+  ['catalog-review', 'Catálogo en revisión', Disc3],
   ['radar', 'Novedades', Bell],
   ['community', 'WAVE Connect', Users],
   ['party', 'WAVE Party', Radio],
@@ -222,6 +224,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     </>
   )
   const body = () => {
+    if (show('catalog-review')) return <CatalogReview />
     if (show('home')) return <Home />
     if (show('explore') || show('search') || show('youtube'))
       return <SearchPage explore={show('explore')} />
