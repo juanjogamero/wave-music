@@ -224,7 +224,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     </>
   )
   const body = () => {
-    if (show('catalog-review')) return <CatalogReview />
+    if (show('catalog-review') || (personal && (show('search') || show('explore') || show('youtube')))) return <CatalogReview />
     if (show('home')) return <Home />
     if (show('explore') || show('search') || show('youtube'))
       return <SearchPage explore={show('explore')} />
