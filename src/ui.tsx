@@ -34,8 +34,8 @@ export function Art({
 }) {
   const [i, setI] = useState(0)
   useEffect(() => setI(0), [t?.cover])
-  const { compactArt } = useDevice()
-  const url = t && [compactArt && t.thumb ? t.thumb : t.cover, ...(t.mirrors || [])][i]
+  const { compactArt, dataSaver } = useDevice()
+  const url = t && [(compactArt || dataSaver) && t.thumb ? t.thumb : t.cover, ...(t.mirrors || [])][i]
   return url ? (
     <img
       className={'art ' + className}
