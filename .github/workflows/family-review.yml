@@ -36,7 +36,8 @@ jobs:
           git show FETCH_HEAD:youtube.json > public/youtube.json
           npm run build
           node scripts/check-pages.ts
-          printf '{"revision":"%s","edition":"family-preview","catalog":"partial","liveAuthentication":"pending"}\n' "$GITHUB_SHA" > dist/review-version.json
+          node scripts/check-family.ts
+          printf '{"revision":"%s","edition":"family-preview","catalog":"partial","liveAuthentication":"user-confirmed-previous-revision","artistApi":"server-update-required"}\n' "$GITHUB_SHA" > dist/review-version.json
       - uses: actions/upload-artifact@v4
         with:
           name: wave-family-preview
