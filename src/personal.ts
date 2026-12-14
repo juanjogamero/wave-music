@@ -1,8 +1,11 @@
 import { archive, commercial, releases, openRelease } from './catalog.ts'
 import { createAudius, resolve } from './audius.ts'
 import { defaults, type Track, type List } from './model.ts'
+import { searchCatalog } from './wave-catalog.ts'
+import { norm } from './identity.ts'
+import { recommend } from './discover.ts'
 import type { Data } from './context.ts'
-const { audius, fullSearch, getSet, artistTracks } = createAudius(
+const { audius, fullSearch, getSet, artistTracks, artistProfile, artistReleases } = createAudius(
   (ns, id) => ns + '-' + id,
   () => ({}),
 )
@@ -50,6 +53,81 @@ export async function local(path: string, d?: any): Promise<any> {
     if (!t) throw Error('Vuelve a buscar la canción')
     if (!s.tracks.some((x) => x.id === k)) s.tracks.unshift(t)
     return t
+  }
+  if (op === 'v1') {
+    const [, entity, provider, ref, action] = route.split('/')
+    const offset = Number(params.get('offset') || 0)
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2000) throw Error('Página no válida')
+    const allowed=(t:Track)=>(!s.prefs.clean || t.explicit===false) &&
+      !s.prefs.blocks.includes(t.id) && !s.prefs.blocks.some(b=>norm(b)===norm(t.artist))
+    if(entity==='capabilities') return {version:1,territory:'ES',catalogValidated:false,providers:[
+      {name:'Audius',enabled:true,audio:'candidate'},{name:'Archive',enabled:true,audio:'candidate'},
+      {name:'Audiomack',enabled:false,audio:'embedded-pilot-personal'},{name:'MusicBrainz',enabled:false,audio:'metadata-only'}],
+      lyrics:{mode:'authorized-registry',configured:false},nativeTransport:true}
+    if (entity === 'search') {
+      const term = (params.get('q') || '').trim()
+      if (term.length < 2 || term.length > 120) throw Error('Búsqueda no válida')
+      const result = await searchCatalog([{
+        name:'Audius',async search(term,offset) {
+          const [a,b]=await Promise.allSettled([fullSearch(term,offset),audius.search(term,offset)])
+          if(a.status==='rejected'&&b.status==='rejected') throw Error('Audius no responde')
+          const data=a.status==='fulfilled'?a.value:{tracks:[],artists:[],sets:[]}
+          const extra=b.status==='fulfilled'?b.value:[]
+          return {tracks:[...data.tracks,...extra],artists:data.artists.map(x=>({...x,source:'Audius' as const})),
+            releases:data.sets.map(x=>({...x,source:'Audius' as const})),
+            more:[data.tracks,data.artists,data.sets,extra].some(x=>x.length>=24),partial:a.status==='rejected'||b.status==='rejected'}
+        }
+      },{
+        name:'Archive',async search(term,offset) {
+          const albums=await releases(term,Math.floor(offset/24),4)
+          const results=await Promise.allSettled(albums.map((a: {id:string})=>openRelease(a.id)))
+          if(albums.length && results.every(r=>r.status==='rejected')) throw Error('Archivo no responde')
+          return {tracks:results.flatMap(r=>r.status==='fulfilled'?r.value:[]),more:albums.length>=4,
+            partial:results.some(r=>r.status==='rejected')}
+        }
+      }],term,offset,s.prefs.clean,s.prefs.blocks)
+      if(result.providers.every(x=>x.status==='error'))throw Error('No se pudo consultar el catálogo')
+      remember({tracks:result.recordings.flatMap(g=>g.alternatives)})
+      return result
+    }
+    if (entity === 'artists' && provider === 'Audius' && /^[\w-]{1,60}$/.test(ref || '')) {
+      if (action === 'tracks') {
+        const rows=await artistTracks(ref,offset)
+        return remember({tracks:rows.filter(allowed),nextOffset:rows.length>=24?offset+24:null})
+      }
+      if (action === 'releases') {
+        const rows=await artistReleases(ref,offset)
+        return {releases:rows.filter(a=>!s.prefs.blocks.some(b=>norm(b)===norm(a.artist))),nextOffset:rows.length>=24?offset+24:null}
+      }
+      if (!action) {
+        const p=await artistProfile(ref)
+        if(s.prefs.blocks.some(b=>norm(b)===norm(p.name)))throw Error('Artista bloqueado')
+        return {...p,source:'Audius',identity:'provider-scoped'}
+      }
+    }
+    if(entity==='releases' && provider==='Audius' && /^[\w-]{1,60}$/.test(ref || '')) {
+      const release=await getSet(ref)
+      return remember({...release,id:ref,source:provider,tracks:release.tracks.filter(allowed)})
+    }
+    if(entity==='recordings') {
+      const t=find(decodeURIComponent(provider||''))
+      if(!t||!allowed(t))throw Error('Grabación no disponible')
+      if(ref==='lyrics')return {status:'unavailable'}
+      return {track:t,availability:t.free&&t.status!=='unavailable'?'candidate':'metadata-only'}
+    }
+    if(entity==='playback' && provider==='resolve' && d?.territory==='ES' && typeof d.recordingId==='string') {
+      const t=retain(d.recordingId)
+      if(!allowed(t))throw Error('Grabación no disponible')
+      const result=await resolve(t,[...seen.values(),...s.tracks].filter(allowed),[audius,archive])
+      return {...result,territory:'ES',territoryVerified:false,fullPlaybackVerified:false}
+    }
+    if(entity==='discover') {
+      const hot=await audius.trending(0).catch(()=>[])
+      const tracks=recommend([...new Map([...s.tracks,...hot].map(t=>[t.id,t])).values()],s).slice(0,30)
+      remember({tracks})
+      return {recommendations:tracks,recentFromRecommendations:tracks.filter(t=>t.date&&Number.isFinite(Date.parse(t.date))).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12),algorithm:'local-rules'}
+    }
+    throw Error('Esta función requiere el servidor privado')
   }
   if (op === 'state' || op === 'export') return s
   if (op === 'studio' && s.prefs.studio) return { authorized: true }

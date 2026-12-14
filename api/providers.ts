@@ -14,7 +14,7 @@ const key = (ns: string, id: string) =>
     .digest('hex')
     .slice(0, 32)
 
-export const { audius, fullSearch, getSet, artistTracks } = createAudius(key, (): Record<string, string> =>
+export const { audius, fullSearch, getSet, artistTracks, artistProfile, artistReleases } = createAudius(key, (): Record<string, string> =>
   process.env.AUDIUS_KEY ? { 'x-api-key': process.env.AUDIUS_KEY } : {},
 )
 export function resolve(t: Track, candidates: Track[], providers: PlaybackProvider[] = [audius]) {
@@ -31,12 +31,13 @@ function mb(path: string) {
 function mapMb(x: any): Track {
   const album = x.releases?.[0],
     artist = x['artist-credit']?.[0]?.artist,
+    credits = x['artist-credit']?.map((a: any) => (a.name || a.artist?.name || '') + (a.joinphrase || '')).join(''),
     date = x['first-release-date'] || ''
   return {
     source: 'MusicBrainz',
     id: key('m', x.id),
     ref: x.id,
-    artist: artist?.name || 'Sin crédito',
+    artist: credits || artist?.name || 'Sin crédito',
     artistId: artist?.id || '',
     title: x.title,
     seconds: Math.round((x.length || 0) / 1000),
@@ -78,6 +79,36 @@ export const musicbrainz: CatalogProvider = {
       await mb('recording/' + encodeURIComponent(id) + '?fmt=json&inc=artists+releases+isrcs'),
     )
   },
+}
+export async function mbArtistSearch(term: string, offset: number) {
+  const x = await mb('artist?fmt=json&limit=24&offset=' + offset + '&query=' + encodeURIComponent(term))
+  return (x.artists || []).map((a: any) => ({ id: a.id as string, name: String(a.name), disambiguation: a.disambiguation }))
+}
+function mapMbRelease(a:any) {
+  return {id:a.id as string,name:String(a.title),artist:String(a['artist-credit']?.map((x:any)=>(x.name || x.artist?.name || '')+(x.joinphrase||'')).join('') || ''),album:true,date:a.date}
+}
+export async function mbReleaseSearch(term:string,offset:number) {
+  const x=await mb('release?fmt=json&limit=24&offset='+offset+'&query='+encodeURIComponent(term))
+  return (x.releases || []).map(mapMbRelease)
+}
+export async function mbArtistProfile(id: string) {
+  const a = await mb('artist/' + encodeURIComponent(id) + '?fmt=json')
+  return { id: a.id as string, name: String(a.name), disambiguation: a.disambiguation, country: a.country }
+}
+export async function mbArtistTracks(id: string, offset: number) {
+  const x = await mb('recording?fmt=json&limit=24&offset=' + offset + '&artist=' + encodeURIComponent(id) + '&inc=artist-credits+isrcs')
+  return (x.recordings || []).map(mapMb) as Track[]
+}
+export async function mbArtistReleases(id: string, offset: number) {
+  const x = await mb('release?fmt=json&limit=24&offset=' + offset + '&artist=' + encodeURIComponent(id) + '&inc=artist-credits')
+  return (x.releases || []).map(mapMbRelease)
+}
+export async function mbRelease(id: string) {
+  const x = await mb('release/' + encodeURIComponent(id) + '?fmt=json&inc=recordings+artist-credits+isrcs')
+  const tracks: Track[] = (x.media || []).flatMap((m: any) => (m.tracks || []).map((t: any) =>
+    mapMb({ ...t.recording, 'artist-credit': t.recording?.['artist-credit'] || t['artist-credit'] || x['artist-credit'],
+      releases: [{title:x.title}], 'first-release-date': t.recording?.['first-release-date'] || x.date })))
+  return { name: String(x.title), artist: String(x['artist-credit']?.[0]?.name || ''), album: true, tracks }
 }
 export async function youtube(q: string) {
   if (!process.env.YOUTUBE_KEY) throw Error('YouTube sin credenciales')

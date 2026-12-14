@@ -247,6 +247,17 @@ export function createAudius(
       })),
     }
   }
+  async function artistProfile(id: string) {
+    const x = await au('users/' + encodeURIComponent(id), 900000)
+    if (!x || x.id !== id || x.is_deactivated || x.is_available === false) throw Error('Perfil no disponible')
+    return { id: x.id as string, name: String(x.name || ''), art: https(x.profile_picture?.['480x480']) ? x.profile_picture['480x480'] as string : undefined, verified: !!x.is_verified }
+  }
+  async function artistReleases(id: string, offset = 0) {
+    const rows = await au('users/' + encodeURIComponent(id) + '/albums?' + new URLSearchParams({ limit: '24', offset: String(offset) }), 900000)
+    return (Array.isArray(rows) ? rows : []).filter(publicSet).map((x: any) => ({
+      id: String(x.id), name: String(x.playlist_name), artist: String(x.user?.name || ''), album: true, art: https(x.artwork?.['480x480']) ? x.artwork['480x480'] : undefined,
+    }))
+  }
   async function getSet(id: string) {
     const key = 'playlists/' + encodeURIComponent(id)
     const [info] = await au(key)
@@ -255,5 +266,5 @@ export function createAudius(
     return { name: info.playlist_name, artist: info.user.name, album: info.is_album, tracks }
   }
 
-  return { audius, fullSearch, getSet, artistTracks }
+  return { audius, fullSearch, getSet, artistTracks, artistProfile, artistReleases }
 }

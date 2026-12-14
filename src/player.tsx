@@ -16,6 +16,7 @@ import {
   Timer,
   Heart,
   GripVertical,
+  MicVocal,
   Trash2,
   ArrowUp,
   ArrowDown,
@@ -25,6 +26,7 @@ import { useDevice } from './device.ts'
 import { ready, recommend } from './discover.ts'
 import { api, time } from './client.ts'
 import { Art, Icon, Empty } from './ui.tsx'
+import { LyricsPanel } from './LyricsPanel.tsx'
 export function useEngine(state: State, alert: (x: string) => void, refresh: () => void, hot: Track[]) {
   const device = useDevice()
   const allowed = (t: Track) => ready(t) && (device.explicit || !t.explicit)
@@ -132,7 +134,7 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     listen.current = crypto.randomUUID()
     session.current = { private: pref.private, mode: pref.mode }
     try {
-      const { urls } = await api<{ urls: string[] }>('stream/' + t.id)
+      const { urls } = await api<{ urls: string[] }>('v1/playback/resolve', {recordingId:t.id,territory:'ES'})
       if (gen !== generation.current) return
       let i = 0,
         from = 0
@@ -362,6 +364,8 @@ export type Engine = ReturnType<typeof useEngine>
 export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: () => void }) {
   const t = p.current,
     point = useRef([0, 0])
+  const [lyrics, showLyrics] = useState(false)
+  const lyricsButton = <Icon title="Letras y karaoke" on={lyrics} onClick={() => showLyrics(true)}><MicVocal /></Icon>
   const controls = (
     <div className="controls">
       <Icon title="Aleatorio" on={p.shuffle} onClick={() => p.setShuffle(!p.shuffle)}>
@@ -463,6 +467,7 @@ export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: ()
         </div>
         <div className="tools">
           {timer}
+          {lyricsButton}
           <Icon
             title="Cola"
             on={p.panel === 'Cola'}
@@ -519,6 +524,7 @@ export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: ()
             {slider}
             {controls}
             <div className="line">
+              {lyricsButton}
               <a href={t.link} rel="noreferrer" target="_blank">
                 {t.source} ↗
               </a>
@@ -534,6 +540,7 @@ export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: ()
           </div>
         </section>
       )}
+      {lyrics && <LyricsPanel key={t.id} track={t} progress={p.progress} seek={p.seek} playing={p.playing} toggle={p.toggle} close={() => showLyrics(false)} />}
     </>
   )
 }

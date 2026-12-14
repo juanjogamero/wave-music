@@ -11,6 +11,7 @@ import { resolve as path } from 'node:path'
 import { connect, saveTracks } from './db.ts'
 import { auth, authenticate, hash, invite, email, ensure, Failure, tid, uuid } from './auth.ts'
 import { action, state, stats } from './library.ts'
+import { waveApi } from './wave-v1.ts'
 import { audius, musicbrainz, resolve, youtube, fullSearch, getSet, artistTracks } from './providers.ts'
 import {
   overview,
@@ -128,6 +129,7 @@ api.use(async (req, res, next) => {
   res.locals.u = await authenticate(q, token)
   next()
 })
+api.use('/v1', limit(45), waveApi(q))
 api.get('/state', async (_, res) => {
   const u = res.locals.u
   await q(

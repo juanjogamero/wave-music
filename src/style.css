@@ -2201,3 +2201,10 @@ a.recordLink:hover {
 .referenceList .recordLink > small {
   flex-shrink: 0;
 }
+
+/* Authorized lyrics and karaoke reading mode. */
+dialog.lyricsPanel { max-width:min(94vw,680px); }
+dialog.lyricsWide { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; border-radius:0; }
+dialog.lyricsWide .dialogBody { max-width:1000px; margin:auto; padding:clamp(16px,4vw,48px); }
+dialog.lyricsWide [aria-label="Letras sincronizadas"] { max-height:65dvh !important; }
+@media (max-width: 760px) { dialog.lyricsPanel .line, dialog.lyricsWide .line { flex-wrap:wrap; } }

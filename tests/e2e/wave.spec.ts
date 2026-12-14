@@ -75,6 +75,19 @@ test('diez cuentas concurrentes, privacidad y permisos HTTP', async ({ request }
   expect((await request.get('/api/admin', { headers: headers(tokens[0]) })).status()).toBe(200)
   expect((await request.get('/api/catalog', { headers: headers(tokens[2]) })).status()).toBe(409)
 })
+test('API v1 privada, capacidades, validación y letras sin permiso', async ({ request }) => {
+  expect((await request.get('/api/v1/capabilities')).status()).toBe(401)
+  const h=headers(tokens[2])
+  const cap=await request.get('/api/v1/capabilities',{headers:h})
+  expect(cap.ok()).toBe(true)
+  expect((await cap.json()).catalogValidated).toBe(false)
+  expect((await request.get('/api/v1/search?q=a',{headers:h})).status()).toBe(400)
+  const lyrics=await request.get('/api/v1/recordings/'+'a'.repeat(32)+'/lyrics',{headers:h})
+  expect(lyrics.ok()).toBe(true)
+  expect(await lyrics.json()).toEqual({status:'unavailable'})
+  expect((await request.get('/api/v1/recordings/'+'f'.repeat(32),{headers:h})).status()).toBe(404)
+  expect((await request.post('/api/v1/playback/resolve',{headers:h,data:{recordingId:'a'.repeat(32),territory:'US'}})).status()).toBe(400)
+})
 test('lista persistente y favoritos privados', async ({ page, request }) => {
   await session(page, 2)
   const res = await request.post('/api/action/like', {
@@ -139,7 +152,7 @@ test('transporte local, error recuperable, cola, navegación y 100 cambios sint�
   })
   await page.route('**/api/catalog*', (r) => r.fulfill({ json: { tracks } }))
   let reads = 0
-  await page.route('**/api/stream/*', (r) => {
+  await page.route('**/api/v1/playback/resolve', (r) => {
     reads++
     return r.fulfill({
       json: { urls: reads === 1 ? ['/no-audio.wav', '/qa-tone.wav'] : ['/qa-tone.wav'] },
@@ -162,6 +175,19 @@ test('transporte local, error recuperable, cola, navegación y 100 cambios sint�
   await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('.nowDetail').click()
   await expect(page.getByLabel('Reproduciendo ahora')).toBeVisible()
+  await page.route('**/api/v1/recordings/*/lyrics', r=>r.fulfill({json:{
+    status:'available', language:'es', attribution:'QA', rights:'Texto original de prueba',
+    lines:[{at:0,text:'Inicio de prueba'},{at:2,text:'Segunda línea de prueba'}]
+  }}))
+  await page.getByLabel('Reproduciendo ahora').getByRole('button',{name:'Letras y karaoke'}).click()
+  const dialog=page.getByRole('dialog',{name:'WAVE Lyrics · Karaoke'})
+  await expect(dialog.getByText('Segunda línea de prueba')).toBeVisible()
+  await dialog.getByRole('button',{name:'Pausar música'}).click()
+  await dialog.getByRole('button',{name:'Segunda línea de prueba'}).click()
+  await expect(dialog.getByRole('button',{name:'Segunda línea de prueba'})).toHaveAttribute('aria-current','true')
+  await dialog.getByRole('button',{name:'Pantalla completa'}).click()
+  await expect(dialog).toHaveClass('lyricsWide')
+  await dialog.getByRole('button',{name:'Cerrar'}).click()
 })
 test('dos navegadores reciben peticiones y votos por WebSocket', async ({ browser, request }) => {
   const one = await browser.newPage(),

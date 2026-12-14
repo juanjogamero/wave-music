@@ -404,6 +404,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
     [rules, tune] = useState(false),
     [custom, apply] = useState<Rule>({})
   const device = useDevice()
+  const blockedKey = JSON.stringify(s.prefs.blocks)
   const q = explore ? '' : query.trim(),
     r = parse(q),
     natural = /\bbpm\b|sin canciones lentas|para entrenar|^entre (19|20)\d\d/i.test(q),
@@ -442,70 +443,31 @@ export function SearchPage({ explore }: { explore: boolean }) {
     group([])
     nextPage(false)
     fail('')
-    if (!term || library || videoId(q)) {
+    if (term.length < 2 || library || videoId(q)) {
       wait(false)
       return
     }
     wait(true)
     const timer = setTimeout(async () => {
-      let failures = 0,
-        total = 0
-      const add = (xs: Track[]) => {
-        if (active) set((prev) => unique([...prev, ...xs]))
-      }
-      const jobs: Promise<void>[] = []
-      if (s.available.audius)
-        jobs.push(
-          api('catalog?' + new URLSearchParams({ q: term, offset: String(24 * page), full: '1' })).then(
-            (x) => {
-              if (!active) return
-              add(x.tracks)
-              profile(x.artists || [])
-              group(x.sets || [])
-              if (x.tracks.length >= 24 || (x.artists || []).length >= 24 || (x.sets || []).length >= 24) nextPage(true)
-            },
-          ),
-        )
-      if (personal && term.length >= 2)
-        jobs.push(
-          (async () => {
-            const releases = await api(
-              'releases?compact=1&' + new URLSearchParams({ q: term, page: String(page) }),
-            )
-            if (!active) return
-            if (releases.length >= 4) nextPage(true)
-            const results = await Promise.allSettled(
-              releases.map(async (item: { id: string }) => {
-                const x = await api('archive/' + item.id)
-                add(x.tracks)
-              }),
-            )
-            if (results.some((r) => r.status === 'rejected')) throw Error()
-          })(),
-        )
-      total = jobs.length
-      await Promise.all(
-        jobs.map((j) =>
-          j.catch(() => {
-            failures++
-          }),
-        ),
-      )
-      if (active) {
-        wait(false)
-        if (failures)
-          fail(
-            failures === total
-              ? 'No se ha podido completar la búsqueda.'
-              : 'Algunos resultados no se han podido cargar.',
-          )
+      try {
+        const x=await api('v1/search?' + new URLSearchParams({q:term,offset:String(24*page)}))
+        if(!active)return
+        set(x.tracks)
+        profile(x.artists || [])
+        group(x.releases || [])
+        nextPage(!!x.more)
+        if(x.partial)fail('Algunos resultados no se han podido cargar.')
+      } catch {
+        if(active)fail('No se ha podido completar la búsqueda.')
+      } finally {
+        if(active)wait(false)
       }
     }, 420)
     return () => {
       active = false
       clearTimeout(timer)
     }
-  }, [term, page, library, q, retryId, s.available.audius])
+  }, [term, page, library, q, retryId, s.available.audius, s.available.musicbrainz, s.prefs.clean, blockedKey])
   useEffect(() => {
     setRefs([])
     describe('')
@@ -770,17 +732,17 @@ export function SearchPage({ explore }: { explore: boolean }) {
               )}
               {kind === 'Artistas' && matchingProfiles.length > 0 && (
                 <>
-                <h2>Perfiles de Audius</h2>
+                <h2>Perfiles de artistas</h2>
                 <div className="gallery">
                   {matchingProfiles.map((t) => (
-                    <a href={'#artist/Audius/' + t.id} key={t.id}>
+                    <a href={'#artist/' + (t.source || 'Audius') + '/' + t.id} key={(t.source || 'Audius') + ':' + t.id}>
                       {t.art?.startsWith('https://') ? (
                         <img className="art" loading="lazy" alt="" src={t.art} />
                       ) : (
                         <Art />
                       )}
                       {t.name}
-                      <small>{t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
+                      <small>{t.source === 'MusicBrainz' ? 'Identidad MusicBrainz · metadatos' : t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
                     </a>
                   ))}
                 </div>
@@ -791,7 +753,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                   {matchingGroups
                     .filter((t) => !!t.album === (kind === 'Álbumes'))
                     .map((t) => (
-                      <a href={'#set/' + t.id} key={t.id}>
+                      <a href={t.source === 'MusicBrainz' ? '#release/MusicBrainz/' + t.id : '#set/' + t.id} key={(t.source || 'Audius') + ':' + t.id}>
                         {t.art?.startsWith('https://') ? (
                           <img className="art" loading="lazy" alt="" src={t.art} />
                         ) : (
@@ -956,7 +918,12 @@ export function Collection({ page }: { page: string }) {
     [folder, pick] = useState(''),
     [history, setHistory] = useState<any[]>([]),
     [fault, setFault] = useState(''),
-    [artistPage, setArtistPage] = useState({ route: '', offset: 0, more: false })
+    [artistPage, setArtistPage] = useState({ route: '', offset: 0, more: false }),
+    [artistInfo, setArtistInfo] = useState<any>(null),
+    [discography, setDiscography] = useState<any[]>([]),
+    [discOffset, setDiscOffset] = useState<number | null>(null),
+    [discError, setDiscError] = useState(false),
+    [discLoading, setDiscLoading] = useState(false)
   const collection = s.lists.find((l) => l.id === id)
   useEffect(() => {
     let active = true
@@ -967,8 +934,9 @@ export function Collection({ page }: { page: string }) {
     const endpoint = kind === 'archive' && id && personal
       ? 'archive/' + id
       : kind === 'set' && id ? 'catalog?set=' + encodeURIComponent(id)
+      : kind === 'release' && aid && !personal ? 'v1/releases/' + encodeURIComponent(id) + '/' + encodeURIComponent(aid)
       : kind === 'artist' && aid
-        ? 'catalog?source=' + encodeURIComponent(id) + '&artist=' + encodeURIComponent(aid)
+        ? 'v1/artists/' + encodeURIComponent(id) + '/' + encodeURIComponent(aid) + '/tracks'
         : ''
     if (!endpoint) {
       wait(false)
@@ -981,25 +949,23 @@ export function Collection({ page }: { page: string }) {
         setMeta(x)
         set(x.tracks)
         setArtistPage({ route: page, offset: 24,
-          more: kind === 'artist' && id === 'Audius' && x.tracks.length >= 24 })
+          more: kind === 'artist' && x.nextOffset != null })
       })
       .catch((e) => { if (active) setFault(e.message) })
       .finally(() => { if (active) wait(false) })
     return () => { active = false }
   }, [page])
   useEffect(() => {
-    if (kind !== 'artist' || id !== 'Audius' || !aid ||
+    if (kind !== 'artist' || !aid ||
       artistPage.route !== page || artistPage.offset <= 24) return
     let active = true
     wait(true)
     setFault('')
-    api('catalog?' + new URLSearchParams({
-      source: id, artist: aid, offset: String(artistPage.offset - 24),
-    }))
+    api('v1/artists/' + encodeURIComponent(id) + '/' + encodeURIComponent(aid) + '/tracks?offset=' + String(artistPage.offset - 24))
       .then((x) => {
         if (!active) return
         set((prev) => unique([...prev, ...x.tracks]))
-        setArtistPage((prev) => ({ ...prev, more: x.tracks.length >= 24 }))
+        setArtistPage((prev) => ({ ...prev, more: x.nextOffset != null }))
       })
       .catch((e) => {
         if (!active) return
@@ -1009,6 +975,17 @@ export function Collection({ page }: { page: string }) {
       .finally(() => { if (active) wait(false) })
     return () => { active = false }
   }, [page, artistPage.route, artistPage.offset])
+  useEffect(() => {
+    let active=true
+    setArtistInfo(null);setDiscography([]);setDiscOffset(null);setDiscError(false);setDiscLoading(false)
+    if(kind!=='artist'||!aid||!['Audius','MusicBrainz'].includes(id))return
+    const base='v1/artists/'+encodeURIComponent(id)+'/'+encodeURIComponent(aid)
+    api(base).then(x=>{if(active)setArtistInfo(x)}).catch(()=>{})
+    setDiscLoading(true)
+    api(base+'/releases').then(x=>{if(active){setDiscography(x.releases);setDiscOffset(x.nextOffset)}})
+      .catch(()=>{if(active)setDiscError(true)}).finally(()=>{if(active)setDiscLoading(false)})
+    return ()=>{active=false}
+  },[page])
   const byIds = (ids: string[]) => ids.map((k) => all.find((t) => t.id === k)!).filter(Boolean)
   if (personal && kind === 'open') return <Outside q="" />
   if (personal && kind === 'mix')
@@ -1034,7 +1011,7 @@ export function Collection({ page }: { page: string }) {
         <Rows tracks={extra} />
       </>
     )
-  if (kind === 'set')
+  if (kind === 'set' || kind === 'release')
     return busy ? (
       <Loading />
     ) : fault ? (
@@ -1182,14 +1159,14 @@ export function Collection({ page }: { page: string }) {
   }
   if (kind === 'artist') {
     const tracks = unique([...extra, ...all.filter((t) => t.source === id && t.artistId === aid)]),
-      t = tracks[0]
-    const name = t?.artist || s.follows.find((f) => f.id === aid)?.name
+      t = tracks.find(ready) || tracks[0]
+    const name = artistInfo?.name || t?.artist || s.follows.find((f) => f.id === aid)?.name
     return (
       <>
         <div className="mixCover people">
-          <Art t={t} />
+          {artistInfo?.art?.startsWith('https://') ? <img className="art" loading="lazy" src={artistInfo.art} alt="" /> : <Art t={t} />}
           <div>
-            <small>{t?.verified ? 'ARTISTA VERIFICADO' : 'ARTISTA'}</small>
+            <small>{artistInfo?.verified || t?.verified ? 'PERFIL VERIFICADO' : 'ARTISTA'} · {id}</small>
             <h1>{name || 'Artista'}</h1>
           </div>
         </div>
@@ -1200,6 +1177,7 @@ export function Collection({ page }: { page: string }) {
         )}
         {busy && <Loading />}
         {fault && <p role="alert">{fault}</p>}
+        <div className="actions">{tracks.some(ready) && <PlayBtn t={tracks.find(ready)!} xs={tracks.filter(ready)} big />}</div>
         <h2>Canciones</h2>
         <Rows tracks={tracks} />
         {artistPage.route === page && artistPage.more && (
@@ -1208,6 +1186,23 @@ export function Collection({ page }: { page: string }) {
             Cargar más canciones
           </button>
         )}
+        <h2>Discografía</h2>
+        {discLoading && <Loading />}
+        {discError && <p className="subtle">No se pudo consultar la discografía.</p>}
+        {!discLoading && !discError && !discography.length && <p className="subtle">No hay álbumes disponibles en esta fuente.</p>}
+        <div className="gallery">{discography.map(a=>(
+          <a key={a.id} href={id==='Audius'?'#set/'+a.id:'#release/'+id+'/'+a.id}>
+            {a.art?.startsWith('https://')?<img className="art" loading="lazy" src={a.art} alt=""/>:<Art/>}
+            {a.name}<small>{a.date || a.artist}</small>
+          </a>
+        ))}</div>
+        {discOffset!==null && <button className="btn" disabled={discLoading} onClick={async()=>{
+          setDiscLoading(true);setDiscError(false)
+          try {
+            const x=await api('v1/artists/'+encodeURIComponent(id)+'/'+encodeURIComponent(aid)+'/releases?offset='+discOffset)
+            setDiscography(prev=>unique([...prev,...x.releases]));setDiscOffset(x.nextOffset)
+          } catch {setDiscError(true)} finally {setDiscLoading(false)}
+        }}>Cargar más álbumes</button>}
       </>
     )
   }
