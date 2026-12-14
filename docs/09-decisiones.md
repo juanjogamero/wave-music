@@ -32,3 +32,7 @@ Se elige vídeo oficial visible y selección voluntaria frente al requisito inic
 ## Búsqueda única de audio · 14 de diciembre de 2026
 
 La última petición sustituye la decisión de mostrar vídeos. Solo se ofrecen pistas de audio elegibles en la cola. Se conserva el índice para identificar títulos al pegar enlaces. Ninguna clave de búsqueda resuelve el acceso gratuito al catálogo comercial sin publicidad.
+
+## Corrección de relevancia y cobertura
+
+La búsqueda unificada distingue perfiles de proveedor y referencias externas de catálogo de las pistas con fuente elegible. No se atribuye a un perfil la identidad oficial por mera similitud del nombre. Se consultan fichas comerciales sin incorporar previews, vídeo, audio nuevo ni cambiar el requisito de coste cero. Se prepara el cambio en rama de revisión, sin alterar main, gh-pages, almacenamiento local ni credenciales. Pendiente comprobar compilación y disponibilidad real.

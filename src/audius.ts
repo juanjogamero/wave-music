@@ -1,6 +1,6 @@
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 import type { Track, Source } from '../src/model.ts'
-import { equivalent } from '../src/identity.ts'
+import { equivalent, norm } from '../src/identity.ts'
 export interface CatalogProvider {
   name: Source
   search(q: string, offset: number): Promise<Track[]>
@@ -38,7 +38,7 @@ export async function remote(
     for (let i = 0; i < 2; i++) {
       const slot = Math.max(slots[name] || 0, Date.now())
       if (slot - Date.now() > 5000) throw Error('Cola llena')
-      slots[name] = slot + (name === 'MusicBrainz' ? 1100 : 225)
+      slots[name] = slot + (name === 'MusicBrainz' ? 1100 : name === 'iTunes' ? 3000 : 225)
       await wait(slot - Date.now())
       if (info.until > Date.now()) throw Error('Circuito en pausa')
       const start = Date.now()
@@ -151,6 +151,13 @@ export function createAudius(
   }
   const makeAu = (rows: any[]) =>
     rows.filter((x) => x?.user && x.title && /^[\w-]+$/.test(x.id)).map(mapAu)
+  async function artistTracks(id: string, offset = 0) {
+    return makeAu(await au(
+      'users/' + encodeURIComponent(id) + '/tracks?' +
+      new URLSearchParams({ sort: 'date', limit: '24', offset: String(offset) }),
+      900000,
+    ))
+  }
   const audius: CatalogProvider &
     PlaybackProvider & { trending(offset: number, genre?: string): Promise<Track[]> } = {
     name: 'Audius',
@@ -171,7 +178,7 @@ export function createAudius(
       )
     },
     async recent(id) {
-      return makeAu(await au('users/' + encodeURIComponent(id) + '/tracks?sort=date&limit=24', 900000))
+      return artistTracks(id)
     },
     async detail(id) {
       return mapAu(await au('tracks/' + encodeURIComponent(id), 0))
@@ -202,11 +209,35 @@ export function createAudius(
     const data = await au(
       'search/full?' + new URLSearchParams({ query: q, limit: '24', offset: String(offset) }),
     )
+    // The global search can miss an exact artist; ask the dedicated index as well.
+    const users: any[] = [...(data.users || [])]
+    if (!users.some((x) => typeof x.name === 'string' && norm(x.name) === norm(q))) {
+      try {
+        const extra = await au(
+          'users/search?' + new URLSearchParams({ query: q, limit: '24', offset: String(offset) }),
+        )
+        if (Array.isArray(extra)) users.push(...extra)
+      } catch {
+        // Preserve the combined search when the supplementary endpoint fails.
+      }
+    }
+    const artists = [...new Map(users
+      .filter((x) => x?.id && typeof x.name === 'string')
+      .map((x) => [x.id, {
+        id: x.id, name: x.name, art: x.profile_picture?.['480x480'], verified: !!x.is_verified,
+      }])).values()]
+    // Supplement broad search with the actual profile's tracks, without claiming
+    // that a similarly named account is the commercial artist.
+    const exact = artists.filter((a) => norm(a.name).replaceAll(' ', '') === norm(q).replaceAll(' ', ''))
+      .sort((a, b) => Number(b.verified) - Number(a.verified)).slice(0, 2)
+    const additional = await Promise.allSettled(exact.map((a) => artistTracks(a.id, offset)))
+    const tracks = [...new Map([
+      ...makeAu(data.tracks || []),
+      ...additional.flatMap((r) => r.status === 'fulfilled' ? r.value : []),
+    ].map((t) => [t.id, t])).values()]
     return {
-      tracks: makeAu(data.tracks || []),
-      artists: (data.users || [])
-        .filter((x: any) => x.id && x.name)
-        .map((x: any) => ({ id: x.id, name: x.name, art: x.profile_picture?.['480x480'] })),
+      tracks,
+      artists,
       sets: [...(data.albums || []), ...(data.playlists || [])].filter(publicSet).map((x) => ({
         id: x.id,
         name: x.playlist_name,
@@ -224,5 +255,5 @@ export function createAudius(
     return { name: info.playlist_name, artist: info.user.name, album: info.is_album, tracks }
   }
 
-  return { audius, fullSearch, getSet }
+  return { audius, fullSearch, getSet, artistTracks }
 }

@@ -2,7 +2,7 @@ import { archive, commercial, releases, openRelease } from './catalog.ts'
 import { createAudius, resolve } from './audius.ts'
 import { defaults, type Track, type List } from './model.ts'
 import type { Data } from './context.ts'
-const { audius, fullSearch, getSet } = createAudius(
+const { audius, fullSearch, getSet, artistTracks } = createAudius(
   (ns, id) => ns + '-' + id,
   () => ({}),
 )
@@ -66,7 +66,7 @@ export async function local(path: string, d?: any): Promise<any> {
       q = params.get('q'),
       offset = Number(params.get('offset')) || 0
     if (set) return remember(await getSet(set))
-    if (artist) return remember({ tracks: await audius.recent(artist) })
+    if (artist) return remember({ tracks: await artistTracks(artist, offset) })
     if (q) {
       const [summary, more] = await Promise.allSettled([fullSearch(q, offset), audius.search(q, offset)])
       if (summary.status === 'rejected' && more.status === 'rejected')

@@ -11,7 +11,7 @@ import { resolve as path } from 'node:path'
 import { connect, saveTracks } from './db.ts'
 import { auth, authenticate, hash, invite, email, ensure, Failure, tid, uuid } from './auth.ts'
 import { action, state, stats } from './library.ts'
-import { audius, musicbrainz, resolve, youtube, fullSearch, getSet } from './providers.ts'
+import { audius, musicbrainz, resolve, youtube, fullSearch, getSet, artistTracks } from './providers.ts'
 import {
   overview,
   settings,
@@ -253,7 +253,7 @@ api.get('/catalog', limit(45), async (req, res) => {
     const p = source === 'Audius' ? audius : musicbrainz
     ensure(artist || term || source === 'Audius', 'Escribe una búsqueda', 400)
     const tracks = artist
-      ? await p.recent(artist)
+      ? source === 'Audius' ? await artistTracks(artist, offset) : await p.recent(artist)
       : term
         ? await p.search(term, offset)
         : await audius.trending(offset, genre)
