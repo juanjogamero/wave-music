@@ -4,8 +4,8 @@ import { chromium } from '@playwright/test'
 const browser=await chromium.launch()
 try {
   const page=await browser.newPage()
-  await page.route('https://wave-audio-test.invalid/',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Open audio QA</title>'}))
-  await page.goto('https://wave-audio-test.invalid/')
+  await page.route('https://juanjogamero.github.io/wave-music/openmusic-qa.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Open audio QA</title>'}))
+  await page.goto('https://juanjogamero.github.io/wave-music/openmusic-qa.html')
   const result=await page.evaluate(async()=>{
     const r=await fetch('https://api.openverse.org/v1/audio/30fc05fb-b630-404c-8d63-70ee98ad77db/?format=json',{signal:AbortSignal.timeout(15000)})
     if(!r.ok)throw Error('Openverse HTTP '+r.status)
@@ -28,8 +28,15 @@ try {
     const progress=audio.currentTime
     audio.pause()
     if(progress<0.5)throw Error('No avanza el audio')
+    const nearEnd=duration-5
+    await new Promise<void>((done,fail)=>{
+      const timer=setTimeout(()=>fail(Error('No permite buscar al final')),15000)
+      audio.onseeked=()=>{clearTimeout(timer);done()}
+      audio.currentTime=nearEnd
+    })
+    if(Math.abs(audio.currentTime-nearEnd)>1)throw Error('No alcanza el final')
     audio.removeAttribute('src');audio.load()
-    return {duration,progress,title:track.title,license:track.license_url}
+    return {duration,progress,seek:nearEnd,title:track.title,license:track.license_url}
   })
   console.log('Audio abierto real comprobado en navegador',JSON.stringify(result))
 } finally { await browser.close() }
