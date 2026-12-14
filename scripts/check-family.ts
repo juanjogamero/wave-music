@@ -31,13 +31,22 @@ try{
     await page.addInitScript(()=>sessionStorage.setItem('wave.auth','qa-session-only'))
     await page.route('https://**/*',r=>r.abort())
     await page.routeWebSocket('wss://wave-api.depofibra.es/api/live',ws=>ws.onMessage(()=>{}))
-    await page.route('https://www.youtube-nocookie.com/embed/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>QA player</title>'}))
+    await page.route('https://www.youtube-nocookie.com/embed/**',r=>{youtubeCalls++;return r.abort()})
+    await page.route('https://audio.example.test/qa.wav',r=>{
+      const wav=Buffer.alloc(44+8000*2*3)
+      wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8)
+      wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
+      wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
+      wav.write('data',36);wav.writeUInt32LE(wav.length-44,40)
+      return r.fulfill({contentType:'audio/wav',body:wav})
+    })
     await page.route('https://wave-api.depofibra.es/api/**',async r=>{
       const u=new URL(r.request().url()),headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'}
       if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers})
       let data:any={}
       if(u.pathname.endsWith('/state'))data={me:{id:'qa',name:'QA',email:'qa@example.test',role:'admin',code:'qa'},prefs:defaults,likes:[],follows:[],lists:[],friends:[],invites:[],sent:[],inbox:[],outbox:[],plays:[],tracks:[],rooms:[],circles:[],rev:0,available:{audius:true,musicbrainz:false,youtube:true}}
       else if(u.pathname.endsWith('/radar'))data=[]
+      else if(u.pathname.includes('/stream/'))data={urls:['https://audio.example.test/qa.wav'],status:'playable',source:'Audius'}
       else if(u.pathname.endsWith('/catalog')&&u.searchParams.get('source')==='YouTube'){
         youtubeCalls++
         if(u.searchParams.has('channelId')){
@@ -47,34 +56,29 @@ try{
       }else if(u.pathname.endsWith('/catalog'))data={tracks:u.searchParams.get('q')==='Audio QA'?[{id:'a'.repeat(32),ref:'audioqa',artistId:'qa',artist:'Grupo QA',title:'Audio QA',source:'Audius',seconds:120,free:true,status:'playable',territory:'Prueba',date:'2026-01-01',year:2026,version:'original',genre:'Pop',link:'https://audius.co/qa'}]:[]}
       return r.fulfill({json:data,headers})
     })
-    await page.goto(url+'#search/'+encodeURIComponent(artist))
+    await page.goto(url+'#search/'+encodeURIComponent('Audio QA'))
     await expect(page.getByRole('heading',{name:'Buscar',exact:true})).toBeVisible()
-    await expect(page.getByRole('button',{name:'Ver artista '+artist,exact:true})).toBeVisible({timeout:15000})
-    await expect(page.getByRole('heading',{name:'Escuchar en WAVE',exact:true})).toHaveCount(0)
-    await expect(page.getByText('Canciones del catálogo mundial',{exact:true})).toHaveCount(0)
-    await expect(page.locator('.waveSongRow').first().getByRole('button',{name:first.title,exact:true})).toBeVisible()
-    await expect(page.getByText(artist+' instrumental',{exact:true})).toHaveCount(0)
-    await page.getByRole('button',{name:'Ver artista '+artist,exact:true}).click()
-    await expect(page.getByRole('heading',{name:artist,exact:true})).toBeVisible()
-    await expect(page).toHaveURL(new RegExp('#music-artist/'+channel+'/'))
-    await expect(page.locator('.waveSongRow').getByRole('button',{name:album.title,exact:true})).toBeVisible({timeout:15000})
-    await page.getByRole('button',{name:'Cargar más canciones',exact:true}).click()
-    await expect(page.locator('.waveSongRow').getByRole('button',{name:second.title,exact:true})).toBeVisible()
-    await page.locator('.waveSongRow').filter({hasText:album.title}).getByRole('button',{name:'Reproducir aquí',exact:true}).click()
-    await expect(page.locator('.waveCatalogPlayer iframe')).toHaveAttribute('src','https://www.youtube-nocookie.com/embed/'+album.id+'?autoplay=1&playsinline=1',{timeout:15000})
-    await expect(page.locator('.waveCatalogPlayer iframe')).toBeVisible()
-    await page.reload()
-    await expect(page.getByRole('heading',{name:artist,exact:true})).toBeVisible()
-    await expect(page.locator('.waveSongRow').getByRole('button',{name:album.title,exact:true})).toBeVisible()
-    const previousCalls=youtubeCalls
-    await page.goto(url+'#audio/'+encodeURIComponent('Audio QA'))
-    await expect(page.getByRole('heading',{name:'Solo audio',exact:true})).toBeVisible()
-    await expect(page.getByText('Audio QA',{exact:true}).first()).toBeVisible()
-    await expect(page.locator('iframe')).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Reproducir Audio QA',exact:true})).toBeVisible()
     await expect(page.getByText('Ver también fichas sin audio',{exact:true})).toHaveCount(0)
-    expect(youtubeCalls).toBe(previousCalls)
-        expect(errors).toEqual([])
+    await expect(page.locator('iframe,video')).toHaveCount(0)
+    expect(youtubeCalls).toBe(0)
+    await page.getByRole('button',{name:'Reproducir Audio QA',exact:true}).click()
+    await expect(page.getByRole('contentinfo',{name:'Reproductor'})).toBeVisible()
+    await expect(page.locator('iframe,video')).toHaveCount(0)
+    await page.goto(url+'#settings')
+    await expect(page.getByRole('heading',{name:'Audio y consumo de datos',exact:true})).toBeVisible()
+    await page.getByRole('checkbox',{name:'Ahorro de datos',exact:true}).check()
+    await expect(page.getByLabel('Calidad de audio',{exact:true})).toBeDisabled()
+    await page.reload()
+    await expect(page.getByRole('checkbox',{name:'Ahorro de datos',exact:true})).toBeChecked()
+    for(const route of ['audio/Audio%20QA','youtube/Audio%20QA','catalog-review','music-artist/'+channel+'/Grupo%20Prisma%20QA']){
+      await page.goto(url+'#'+route)
+      await expect(page.getByRole('heading',{name:'Buscar',exact:true})).toBeVisible()
+      await expect(page.locator('iframe,video')).toHaveCount(0)
+    }
+    expect(youtubeCalls).toBe(0)
+    expect(errors).toEqual([])
     await page.close()
-    console.log('Revisión familiar: búsqueda, artista, paginación y reproductor a '+width+' px')
+    console.log('Revisión familiar solo audio: búsqueda, reproductor, ahorro de datos y rutas sin vídeo a '+width+' px')
   }
 }finally{await browser.close();server.close()}
