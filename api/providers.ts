@@ -84,6 +84,13 @@ export async function mbArtistSearch(term: string, offset: number) {
   const x = await mb('artist?fmt=json&limit=24&offset=' + offset + '&query=' + encodeURIComponent(term))
   return (x.artists || []).map((a: any) => ({ id: a.id as string, name: String(a.name), disambiguation: a.disambiguation }))
 }
+function mapMbRelease(a:any) {
+  return {id:a.id as string,name:String(a.title),artist:String(a['artist-credit']?.map((x:any)=>(x.name || x.artist?.name || '')+(x.joinphrase||'')).join('') || ''),album:true,date:a.date}
+}
+export async function mbReleaseSearch(term:string,offset:number) {
+  const x=await mb('release?fmt=json&limit=24&offset='+offset+'&query='+encodeURIComponent(term))
+  return (x.releases || []).map(mapMbRelease)
+}
 export async function mbArtistProfile(id: string) {
   const a = await mb('artist/' + encodeURIComponent(id) + '?fmt=json')
   return { id: a.id as string, name: String(a.name), disambiguation: a.disambiguation, country: a.country }
@@ -94,10 +101,7 @@ export async function mbArtistTracks(id: string, offset: number) {
 }
 export async function mbArtistReleases(id: string, offset: number) {
   const x = await mb('release?fmt=json&limit=24&offset=' + offset + '&artist=' + encodeURIComponent(id) + '&inc=artist-credits')
-  return (x.releases || []).map((a: any) => ({
-    id: a.id as string, name: String(a.title), artist: String(a['artist-credit']?.[0]?.name || a['artist-credit']?.[0]?.artist?.name || ''),
-    album: true, date: a.date,
-  }))
+  return (x.releases || []).map(mapMbRelease)
 }
 export async function mbRelease(id: string) {
   const x = await mb('release/' + encodeURIComponent(id) + '?fmt=json&inc=recordings+artist-credits+isrcs')
