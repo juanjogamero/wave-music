@@ -1,6 +1,6 @@
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 import type { Track, Source } from '../src/model.ts'
-import { equivalent } from '../src/identity.ts'
+import { equivalent, norm } from '../src/identity.ts'
 export interface CatalogProvider {
   name: Source
   search(q: string, offset: number): Promise<Track[]>
@@ -38,7 +38,7 @@ export async function remote(
     for (let i = 0; i < 2; i++) {
       const slot = Math.max(slots[name] || 0, Date.now())
       if (slot - Date.now() > 5000) throw Error('Cola llena')
-      slots[name] = slot + (name === 'MusicBrainz' ? 1100 : 225)
+      slots[name] = slot + (name === 'MusicBrainz' ? 1100 : name === 'iTunes' ? 3000 : 225)
       await wait(slot - Date.now())
       if (info.until > Date.now()) throw Error('Circuito en pausa')
       const start = Date.now()
@@ -202,11 +202,26 @@ export function createAudius(
     const data = await au(
       'search/full?' + new URLSearchParams({ query: q, limit: '24', offset: String(offset) }),
     )
+    // The global search can miss an exact artist; ask the dedicated index as well.
+    const users: any[] = [...(data.users || [])]
+    if (!users.some((x) => typeof x.name === 'string' && norm(x.name) === norm(q))) {
+      try {
+        const extra = await au(
+          'users/search?' + new URLSearchParams({ query: q, limit: '24', offset: String(offset) }),
+        )
+        if (Array.isArray(extra)) users.push(...extra)
+      } catch {
+        // Preserve the combined search when the supplementary endpoint fails.
+      }
+    }
+    const artists = [...new Map(users
+      .filter((x) => x?.id && typeof x.name === 'string')
+      .map((x) => [x.id, {
+        id: x.id, name: x.name, art: x.profile_picture?.['480x480'], verified: !!x.is_verified,
+      }])).values()]
     return {
       tracks: makeAu(data.tracks || []),
-      artists: (data.users || [])
-        .filter((x: any) => x.id && x.name)
-        .map((x: any) => ({ id: x.id, name: x.name, art: x.profile_picture?.['480x480'] })),
+      artists,
       sets: [...(data.albums || []), ...(data.playlists || [])].filter(publicSet).map((x) => ({
         id: x.id,
         name: x.playlist_name,
