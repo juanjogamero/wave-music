@@ -133,7 +133,7 @@ export function rankMusic(items: Video[], query: string, versions = false) {
   const score=(v:Video)=>{
     const a=norm(artistLabel(v.artist)), t=norm(songLabel(v)), channel=norm(artistLabel(v.channel))
     const all=new Set((a+' '+t+' '+channel).split(' '))
-    if(words.length&&!words.every(w=>all.has(w)))return -1
+    if(words.length&&!words.every(w=>all.has(w)))return Number.NEGATIVE_INFINITY
     const exactArtist=a===q||channel===q
     const exactTitle=t===q
     const combined=t+' '+a
@@ -146,7 +146,7 @@ export function rankMusic(items: Video[], query: string, versions = false) {
     if(/\b(teaser|trailer|entrevista|behind the scenes|making of|vlog|shorts|ya disponible)\b/i.test(v.title))continue
     if(v.music!==true&&!/\s[-–—]\s|\b(official audio|audio oficial|video oficial|official video|visualizer|lyric video)\b/i.test(v.title))continue
     const n=score(v)
-    if(n<0)continue
+    if(!Number.isFinite(n))continue
     const k=versions?v.id:norm(artistLabel(v.artist))+'|'+norm(songLabel(v))
     const previous=unique.get(k)
     if(!previous||n>score(previous))unique.set(k,v)
