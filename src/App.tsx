@@ -40,9 +40,9 @@ const Community = lazy(() => import('./Community.tsx')),
   Studio = lazy(() => import('./Studio.tsx')),
   Admin = lazy(() => import('./Admin.tsx'))
 function linkedQuery(page: string) {
-  if (!/^(youtube|search|audio)\//.test(page)) return ''
+  if (!/^(youtube|search|audio|music-artist)\//.test(page)) return ''
   try {
-    return decodeURIComponent(page.split('/')[1]).slice(0, 120)
+    return decodeURIComponent(page.split('/')[page.startsWith('music-artist/')?2:1]||'').slice(0, 120)
   } catch {
     return ''
   }
@@ -231,7 +231,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
       let hint='';try{hint=decodeURIComponent(page.split('/')[2]||'').slice(0,120)}catch{}
       return <CatalogReview view="artist" artistId={id} artistHint={hint} />
     }
-    if (personal && (show('catalog-review') || ( ['home', 'search', 'explore', 'youtube', 'radar'].includes(section)))) return <CatalogReview view={section} />
+    if (personal && (show('catalog-review') || ['home', 'search', 'explore', 'youtube', 'radar'].includes(section))) return <CatalogReview view={section} />
     if (show('home')) return <Home />
     if (show('explore') || show('search') || show('youtube'))
       return <SearchPage explore={show('explore')} />
