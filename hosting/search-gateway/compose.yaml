@@ -1,0 +1,17 @@
+services:
+  wave-search:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WAVE_SEARCH_HOST: 0.0.0.0
+      WAVE_SEARCH_PORT: '18788'
+    ports:
+      - '127.0.0.1:18788:18788'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
