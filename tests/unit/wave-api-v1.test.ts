@@ -35,7 +35,7 @@ describe('catálogo federado v1',()=>{
 })
 describe('letras autorizadas y reloj karaoke',()=>{
   const lines=[{at:0,text:'Texto original de prueba'},{at:5,text:'Segunda línea de prueba'},{at:10,text:'Fin de la prueba'}]
-  const entry={source:t.source,ref:t.ref,trackId:t.id,language:'es',attribution:'QA',rights:'Fixture original de prueba',approved:true,expiresAt:'2099-01-01T00:00:00Z',duration:t.seconds,lines}
+  const entry={source:t.source,ref:t.ref,trackId:t.id,artist:t.artist,title:t.title,version:t.version,isrc:t.isrc,territories:['ES'],language:'es',attribution:'QA',rights:'Fixture original de prueba',approved:true,expiresAt:'2099-01-01T00:00:00Z',duration:t.seconds,lines}
   it('selecciona la línea al avanzar, retroceder y antes de empezar',()=>{
     expect(activeLine(lines,-1)).toBe(-1)
     expect(activeLine(lines,10)).toBe(2)
@@ -48,6 +48,8 @@ describe('letras autorizadas y reloj karaoke',()=>{
     expect(resolve({...t,ref:'other'}).status).toBe('unavailable')
     expect(resolve({...t,id:'b'.repeat(32)}).status).toBe('unavailable')
     expect(resolve({...t,seconds:124}).status).toBe('unavailable')
+    expect(resolve({...t,version:'remix'}).status).toBe('unavailable')
+    expect(makeLyricsRegistry([{...entry,territories:['US']}])(t).status).toBe('unavailable')
     expect(resolve(t,Date.parse('2100-01-01'))).toEqual({status:'unavailable'})
     expect(makeLyricsRegistry([])(t)).toEqual({status:'unavailable'})
   })
@@ -55,6 +57,8 @@ describe('letras autorizadas y reloj karaoke',()=>{
     expect(()=>makeLyricsRegistry([{...entry,approved:false}])).toThrow()
     expect(()=>makeLyricsRegistry([entry,entry])).toThrow()
     expect(validLines([...lines].reverse(),120)).toBe(false)
+    expect(validLines([{at:0,text:'Texto original',words:[{at:0,text:'Texto'},{at:1,text:'original'}]}],120)).toBe(true)
+    expect(validLines([{at:0,text:'Texto original',words:[{at:0,text:'Texto'},{at:121,text:'original'}]}],120)).toBe(false)
     expect(validLines([{at:121,text:'fuera de duración'}],120)).toBe(false)
   })
 })
