@@ -65,6 +65,7 @@ try {
     expect(aCard!.width).toBeLessThan(260)
     await page.goto(url + '#search/JC%20Reyes')
     await expect(page.getByRole('heading', { name: 'Buscar' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Buscar en Spotify', exact: true })).toHaveAttribute('href', 'https://open.spotify.com/search/JC%20Reyes')
     await expect(page.getByText('JC REYES FT MYKE TOWERS - SI ME QUIERES', { exact: true })).toBeVisible()
     await expect(page.locator('.waveSongRow').first()).toBeVisible()
     expect((await page.locator('.waveSongCover img').first().boundingBox())!.width).toBeLessThan(60)
