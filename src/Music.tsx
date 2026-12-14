@@ -384,7 +384,7 @@ export function Home() {
     </>
   )
 }
-export function SearchPage({ explore }: { explore: boolean }) {
+export function SearchPage({ explore, audioOnly = false }: { explore: boolean; audioOnly?: boolean }) {
   const { s, query, search, hot, all, artist, edit, loading, retry, problem } = useWave()
   const [groups, group] = useState<any[]>([]),
     [profiles, profile] = useState<any[]>([])
@@ -508,7 +508,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
   useEffect(() => {
     setRefs([])
     describe('')
-    if (!details || library || !q || videoId(q)) return
+    if (audioOnly || !details || library || !q || videoId(q)) return
     let on = true
     describe('Buscando fichas…')
     const timer = setTimeout(
@@ -538,7 +538,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
       on = false
       clearTimeout(timer)
     }
-  }, [q, page, details, library, retryId])
+  }, [q, page, details, library, retryId, audioOnly])
   useEffect(() => {
     if (videoId(q)) return
     if (!device.recentSearch || s.prefs.private || q.length < 2) return
@@ -551,7 +551,8 @@ export function SearchPage({ explore }: { explore: boolean }) {
       natural ||
       norm([t.title, t.artist, t.album, t.genre, s.prefs.tags[t.id]].join(' ')).includes(norm(q)),
   )
-  const base = library ? local : [...(page === 0 ? local : []), ...data]
+  const sourceRows = library ? local : [...(page === 0 ? local : []), ...data]
+  const base=audioOnly?sourceRows.filter(t=>t.source==='Audius'&&t.free&&t.status!=='unavailable'):sourceRows
   const tracks = audioResults(
     filter(base, { ...(natural ? r : {}), ...custom }, s),
     natural || library ? '' : q,
@@ -574,7 +575,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
   const albums = [...new Map(tracks.filter((t) => t.album).map((t) => [t.album, t])).values()]
   return (
     <>
-      <h1>{explore ? 'Explorar' : 'Buscar'}</h1>
+      <h1>{audioOnly ? 'Solo audio' : explore ? 'Explorar' : 'Buscar'}</h1>
       <label className="mobileSearch">
         <Search />
         <input
@@ -819,12 +820,12 @@ export function SearchPage({ explore }: { explore: boolean }) {
                             ? 'No hay coincidencias en tu biblioteca.'
                             : versions
                               ? 'No se encontró audio para esta búsqueda.'
-                              : 'Sin audio disponible con estos filtros. Puedes incluir versiones y remixes.'
+                              : audioOnly ? 'No encontramos audio disponible de esta canción en las fuentes conectadas.' : 'Sin audio disponible con estos filtros. Puedes incluir versiones y remixes.'
                         }
                       />
                     )
                   )}
-                  {!library && !natural && (personal || s.available.musicbrainz) && (
+                  {!audioOnly && !library && !natural && (personal || s.available.musicbrainz) && (
                     <div className="referenceList">
                       <button
                         className="btn"
