@@ -92,23 +92,41 @@ export const archive: PlaybackProvider = {
     return [origin + '/download/' + t.ref + '/' + t.id.split(':')[1]]
   },
 }
+// Only external catalogue links, never previews or audio from this API.
+function appleLink(value: unknown): string | undefined {
+  if (typeof value !== 'string') return
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' && !url.username && !url.password &&
+        ['music.apple.com', 'itunes.apple.com'].includes(url.hostname))
+      return url.href
+  } catch {
+    return
+  }
+}
 export async function commercial(term: string, offset: number) {
   const params = new URLSearchParams({
     term,
     country: 'es',
+    media: 'music',
     entity: 'song',
     limit: '20',
     offset: String(offset),
   })
   const r = await remote('iTunes', 'https://itunes.apple.com/search?' + params, 300000)
   return r.results
-    .filter((x: any) => x.trackViewUrl?.startsWith('https://music.apple.com/'))
+    .filter((x: any) => appleLink(x.trackViewUrl) && x.trackId &&
+      typeof x.trackName === 'string' && typeof x.artistName === 'string')
     .map((x: any) => ({
       id: x.trackId,
       explicit: x.trackExplicitness === 'explicit',
       title: x.trackName,
       artist: x.artistName,
-      album: x.collectionName,
-      url: x.trackViewUrl,
+      album: typeof x.collectionName === 'string' ? x.collectionName : undefined,
+      url: appleLink(x.trackViewUrl),
+      artistId: x.artistId,
+      albumId: x.collectionId,
+      artistUrl: appleLink(x.artistViewUrl),
+      albumUrl: appleLink(x.collectionViewUrl),
     }))
 }
