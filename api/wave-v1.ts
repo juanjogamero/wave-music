@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { SQL } from './db.ts'
 import { saveTracks } from './db.ts'
 import { ensure, Failure, tid, uuid } from './auth.ts'
-import type { Track, Config } from '../src/model.ts'
+import { defaults, type Track, type Config } from '../src/model.ts'
 import { audius, fullSearch, getSet, artistTracks, artistProfile, artistReleases,
   musicbrainz, mbArtistSearch, mbArtistProfile, mbArtistTracks, mbArtistReleases, mbRelease, mbReleaseSearch, resolve } from './providers.ts'
 import { settings } from './ops.ts'
@@ -23,7 +23,7 @@ export function waveApi(q: SQL) {
   async function prefs(id: string): Promise<Config> {
     const [r] = await q('select prefs from wave.accounts where id=$1',[id])
     ensure(r,'Cuenta desconocida',401)
-    return r.prefs
+    return {...defaults,...r.prefs}
   }
   async function source(raw: unknown, rawId: unknown) {
     const name = provider.parse(raw)
