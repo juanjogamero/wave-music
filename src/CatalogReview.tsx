@@ -37,6 +37,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
   const [limit, setLimit] = useState(24)
   const [key, setKey] = useState(sessionApiKey)
   const [access,setAccess]=useState(sessionSearchAccess)
+  const [accessDraft,setAccessDraft]=useState('')
   const gatewayReady=!!searchGateway&&!!access.trim()
   const globalReady=personal?gatewayReady||!!key.trim():s.available.youtube
   const [liveRows, setLiveRows] = useState<Video[]>([])
@@ -213,7 +214,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       {playbackError && <p role="status">{playbackError}</p>}
       {liveQuery === q && liveStatus && <p role="status">{liveStatus}</p>}
       {historyQuery === q && historyStatus && <p role="status">{historyStatus}</p>}
-      {searching && q && personal && searchGateway && !gatewayReady && <form className="actions" onSubmit={e=>{e.preventDefault();if(access.trim())sessionSearchAccess=access.trim()}}><label>Acceso familiar a búsqueda global <input type="password" autoComplete="off" aria-label="Código de búsqueda global" value={access} onChange={e=>{sessionSearchAccess=e.target.value;setAccess(e.target.value)}}/></label></form>}
+      {searching && q && personal && searchGateway && !gatewayReady && <form className="actions" onSubmit={e=>{e.preventDefault();if(accessDraft.trim()){sessionSearchAccess=accessDraft.trim();setAccess(sessionSearchAccess);setAccessDraft('')}}}><label>Acceso familiar a búsqueda global <input type="password" autoComplete="off" aria-label="Código de búsqueda global" value={accessDraft} onChange={e=>setAccessDraft(e.target.value)}/></label><button className="btn" type="submit" disabled={!accessDraft.trim()}>Activar búsqueda</button></form>}
       {searching && q && <div className="actions">{personal && knownChannel && !!key.trim() && <button className="btn" disabled={historyBusy} onClick={() => void searchHistory()}>{historyBusy ? 'Consultando histórico…' : 'Cargar histórico del artista'}</button>}</div>}
       {searching && personal && <div className="actions"><a className="btn" href={q?'#audio/'+encodeURIComponent(q):'#audio'}>Música con audio disponible en WAVE</a></div>}
       {searching && q && (tab==='Todo'||tab==='Canciones') && <PlayableCatalog key={q} query={q} versions={versions}/>}
@@ -257,7 +258,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       </>}
       <details className="waveCatalogSettings"><summary>Catálogo y conexiones</summary>
         <p>YouTube aporta publicaciones musicales; MusicBrainz aporta fichas y portadas de Cover Art Archive. Cada fuente tiene su propia cobertura. El reproductor oficial es visible y puede incluir anuncios o restricciones.</p>
-        {personal&&searchGateway&&<p>{gatewayReady?'Búsqueda mundial conectada al servidor privado.':'Introduce el código de acceso familiar para habilitar búsqueda mundial.'}</p>}
+        {personal&&searchGateway&&<p>{gatewayReady?'Acceso familiar configurado; pulsa Buscar en la API de YouTube para consultar.':'Introduce el código de acceso familiar para habilitar búsqueda mundial.'}</p>}
         {personal ? <details><summary>Conectar búsqueda global (YouTube Data API)</summary><p>Clave de tu proyecto de Google Cloud restringida a YouTube Data API v3 y al origen web autorizado. Se mantiene únicamente en memoria hasta cerrar o recargar WAVE; no se guarda en el código. Cada búsqueda consume cuota.</p><input type="password" autoComplete="off" aria-label="Clave de YouTube Data API" value={key} onChange={e => { sessionApiKey = e.target.value; setKey(e.target.value) }}/><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a></details> : <p>{s.available.youtube ? 'Fuente YouTube activada en el servidor.' : 'Fuente YouTube no activada en el servidor.'}</p>}
         {!(q && globalReady) && <button className="btn" disabled={!q || liveBusy || !globalReady} onClick={() => void searchLive()}>Buscar en la API de YouTube</button>}
         <p>Las credenciales de Spotify han superado el diagnóstico de acceso. Su catálogo no está integrado en WAVE; la búsqueda en Spotify abre su servicio oficial.</p>
