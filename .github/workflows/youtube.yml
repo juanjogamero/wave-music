@@ -22,10 +22,16 @@ jobs:
             git fetch --depth=1 origin youtube-data
             git show FETCH_HEAD:youtube.json > public/youtube.json
           fi
-      - name: Leer publicaciones
+      - name: Recuperar histórico mediante YouTube Data API
         env:
           YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
-        run: python3 scripts/youtube.py
+        run: |
+          if [ -z "$YOUTUBE_KEY" ]; then
+            echo '::error::Falta el secreto YOUTUBE_KEY; se conserva el catálogo publicado.'
+            exit 1
+          fi
+          python3 scripts/youtube.py
+          python3 -c "import json; d=json.load(open('public/youtube.json')); assert any(v.get('music') for v in d['items']), 'No se recuperaron resultados musicales de la API'; print('Publicaciones musicales API:', sum(bool(v.get('music')) for v in d['items']))"
       - name: Publicar solo el índice
         run: |
           set -eu
