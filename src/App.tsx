@@ -226,7 +226,10 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
   )
   const body = () => {
     if (personal && show('audio')) return <><p className="waveOpenNote">Audio de Audius y lanzamientos de Archive con licencia compatible. Reproduce las pistas disponibles con el reproductor de WAVE.</p><SearchPage explore={false} /></>
-    if (show('music-artist')) return <CatalogReview view="artist" artistId={id} />
+    if (show('music-artist')) {
+      let hint='';try{hint=decodeURIComponent(page.split('/')[2]||'').slice(0,120)}catch{}
+      return <CatalogReview view="artist" artistId={id} artistHint={hint} />
+    }
     if (show('catalog-review') || (!personal && s.available.youtube && show('search')) || (personal && ['home', 'search', 'explore', 'youtube', 'radar'].includes(section))) return <CatalogReview view={section} />
     if (show('home')) return <Home />
     if (show('explore') || show('search') || show('youtube'))
