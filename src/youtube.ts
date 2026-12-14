@@ -8,6 +8,8 @@ export type Video = {
   date: string
   music?: boolean
   embeddable?: boolean
+  artistImage?: string
+  artistDescription?: string
 }
 export const isVideo = (s: unknown): s is string =>
   typeof s === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(s)
@@ -62,7 +64,7 @@ export function selectVideos(items: Video[], query: string) {
     })
     .sort((a, b) => score(b) - score(a) || b.date.localeCompare(a.date))
 }
-type Index = { updated: number; items: Video[] }
+type Index = { updated: number; items: Video[]; profiles?: Record<string, { image?: string; description?: string }> }
 export function parseIndex(value: Index) {
   if (
     !Number.isFinite(value?.updated) ||
@@ -76,7 +78,12 @@ export function parseIndex(value: Index) {
       isVideo(v.id) &&
       /^UC[\w-]{22}$/.test(v.channelId) &&
       [v.title, v.channel, v.artist, v.date].every((x) => typeof x === 'string'),
-  )
+  ).map(v => {
+    const profile = value.profiles?.[v.channelId]
+    if (!profile) return v
+    const image = typeof profile.image === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:googleusercontent\.com|ggpht\.com|ytimg\.com)\//i.test(profile.image) ? profile.image : undefined
+    return { ...v, artistImage: image, artistDescription: typeof profile.description === 'string' ? profile.description.slice(0, 1000) : undefined }
+  })
 }
 let pending: Promise<Video[]> | undefined
 let requested = 0
