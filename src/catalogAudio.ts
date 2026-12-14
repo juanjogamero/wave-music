@@ -1,6 +1,6 @@
 import { norm } from './identity.ts'
-import { variant, type Video } from './youtube.ts'
-import type { Entry } from './openCatalog.ts'
+import { variant, videoId, type Video } from './youtube.ts'
+import { mb, validId, type Entry } from './openCatalog.ts'
 
 // Only unambiguous title + artist matches in the authorized publication index.
 // This is a candidate, not an ISRC-confirmed recording.
@@ -15,4 +15,22 @@ export function findCatalogAudio(entry: Entry, rows: Video[]) {
   })
   // Multiple versions may differ even if their display text is identical.
   return candidates.length===1?candidates[0]:undefined
+}
+
+export function linkedVideoIds(relations: unknown): string[] {
+  if(!Array.isArray(relations))return []
+  const ids=new Set<string>()
+  for(const relation of relations){
+    if(relation?.ended===true||relation?.['type-id']!=='7e41ef12-a124-4324-afdb-fdbae687a89c'||typeof relation?.url?.resource!=='string')continue
+    const id=videoId(relation.url.resource)
+    if(id)ids.add(id)
+  }
+  return [...ids]
+}
+export async function linkedCatalogAudio(entry: Entry, signal: AbortSignal): Promise<Video|undefined> {
+  if(entry.kind!=='recording'||!validId(entry.id))return
+  const data=await mb('recording/'+entry.id,{inc:'url-rels'},signal)
+  const ids=linkedVideoIds(data.relations)
+  if(ids.length!==1)return
+  return {id:ids[0],title:entry.title,artist:entry.artist,channel:'YouTube',channelId:'',date:entry.date||'',music:true}
 }
