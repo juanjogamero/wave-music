@@ -36,7 +36,7 @@ export function audioResults(xs: Track[], query: string, versions: boolean, know
     if (!ready(t) || ids.has(t.id) || !t.seconds || t.seconds < 1) continue
     if (/\bpodcasts?\b/i.test(t.genre) && !/\bpodcasts?\b/.test(q)) continue
     // Genre can match on its own, but cannot supply stray words to a song/artist match.
-    if (q && !searchMatches(q, [t.artist, t.title, t.album || '']) && norm(t.genre) !== q)
+    if (q && !searchMatches(q, [t.artist, t.title, t.album || '']) && norm(t.genre || '') !== q)
       continue
     if (!versions && (isVersion(t) || (knownArtist && !nameMatches(t.artist, q)))) continue
     if (t.isrc && result.some((x) => equivalent(x, t))) continue
