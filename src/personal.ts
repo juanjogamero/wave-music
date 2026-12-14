@@ -1,4 +1,5 @@
 import { archive, commercial, releases, openRelease } from './catalog.ts'
+import { jamendo, searchOpenMusic } from './openmusic.ts'
 import { createAudius, resolve } from './audius.ts'
 import { defaults, type Track, type List } from './model.ts'
 import { searchCatalog } from './wave-catalog.ts'
@@ -62,7 +63,7 @@ export async function local(path: string, d?: any): Promise<any> {
       !s.prefs.blocks.includes(t.id) && !s.prefs.blocks.some(b=>norm(b)===norm(t.artist))
     if(entity==='capabilities') return {version:1,territory:'ES',catalogValidated:false,providers:[
       {name:'Audius',enabled:true,audio:'candidate'},{name:'Archive',enabled:true,audio:'candidate'},
-      {name:'Audiomack',enabled:false,audio:'embedded-pilot-personal'},{name:'MusicBrainz',enabled:false,audio:'metadata-only'}],
+      {name:'Jamendo',enabled:true,audio:'candidate',catalog:'Openverse CC BY/CC0'},{name:'Audiomack',enabled:false,audio:'disabled-unverified'},{name:'MusicBrainz',enabled:false,audio:'metadata-only'}],
       lyrics:{mode:'authorized-registry',configured:false},nativeTransport:true}
     if (entity === 'search') {
       const term = (params.get('q') || '').trim()
@@ -85,10 +86,20 @@ export async function local(path: string, d?: any): Promise<any> {
           return {tracks:results.flatMap(r=>r.status==='fulfilled'?r.value:[]),more:albums.length>=4,
             partial:results.some(r=>r.status==='rejected')}
         }
-      }],term,offset,s.prefs.clean,s.prefs.blocks)
+      },{name:'Jamendo',search:searchOpenMusic}],term,offset,s.prefs.clean,s.prefs.blocks)
       if(result.providers.every(x=>x.status==='error'))throw Error('No se pudo consultar el catálogo')
       remember({tracks:result.recordings.flatMap(g=>g.alternatives)})
       return result
+    }
+    if(entity==='artists' && provider==='Jamendo' && /^\d+$/.test(ref||'')) {
+      const known=[...seen.values(),...s.tracks].find(t=>t.source==='Jamendo'&&t.artistId===ref&&allowed(t))
+      if(!known)throw Error('Vuelve a buscar el artista')
+      if(action==='tracks') {
+        const batch=await searchOpenMusic(known.artist,offset,true)
+        return remember({tracks:batch.tracks.filter(t=>t.artistId===ref&&allowed(t)),nextOffset:batch.more?offset+24:null})
+      }
+      if(action==='releases') return {releases:[],nextOffset:null}
+      if(!action) return {id:ref,name:known.artist,source:'Jamendo',identity:'provider-scoped'}
     }
     if (entity === 'artists' && provider === 'Audius' && /^[\w-]{1,60}$/.test(ref || '')) {
       if (action === 'tracks') {
@@ -118,7 +129,7 @@ export async function local(path: string, d?: any): Promise<any> {
     if(entity==='playback' && provider==='resolve' && d?.territory==='ES' && typeof d.recordingId==='string') {
       const t=retain(d.recordingId)
       if(!allowed(t))throw Error('Grabación no disponible')
-      const result=await resolve(t,[...seen.values(),...s.tracks].filter(allowed),[audius,archive])
+      const result=await resolve(t,[...seen.values(),...s.tracks].filter(allowed),[audius,archive,jamendo])
       return {...result,territory:'ES',territoryVerified:false,fullPlaybackVerified:false}
     }
     if(entity==='discover') {
@@ -165,7 +176,8 @@ export async function local(path: string, d?: any): Promise<any> {
     let errors = 0
     for (const f of s.follows) {
       try {
-        rows.push(...(await audius.recent(f.id)))
+        if(f.source==='Jamendo')rows.push(...(await searchOpenMusic(f.name,0,true)).tracks.filter(t=>t.artistId===f.id))
+        else if(f.source==='Audius')rows.push(...(await audius.recent(f.id)))
       } catch {
         errors++
       }
@@ -175,7 +187,7 @@ export async function local(path: string, d?: any): Promise<any> {
       ? { errors }
       : remember({ tracks: rows.sort((a, b) => b.date.localeCompare(a.date)) }).tracks
   }
-  if (op === 'stream') return resolve(retain(id), s.tracks, [audius, archive])
+  if (op === 'stream') return resolve(retain(id), s.tracks, [audius, archive, jamendo])
   if (op === 'versions') return s.versions[id] || []
   if (op === 'stats') {
     const days = Number(params.get('days')),

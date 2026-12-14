@@ -1,6 +1,5 @@
 import { audioResults, asksVersion, nameMatches, searchMatches, type Reference } from './unified.ts'
 import channels from '../scripts/channels.json'
-import { EmbeddedSongs, findEmbeddedSongs } from './EmbeddedSongs.tsx'
 import { loadIndex, videoId } from './youtube.ts'
 import { Outside, mixes, mixName, Quick, SearchHistory } from './Extended.tsx'
 import { useDevice, rememberQuery } from './device.ts'
@@ -529,8 +528,6 @@ export function SearchPage({ explore }: { explore: boolean }) {
       !s.prefs.blocks.includes(t.id) &&
       !s.prefs.blocks.includes(t.artist),
   )
-  const embedded = personal && !library && !natural && page === 0 && device.explicit && !s.prefs.clean &&
-    !Object.values(custom).some(Boolean) ? findEmbeddedSongs(q, s.prefs.blocks) : []
   const matchingRefs = refs.filter(
     (t) =>
       (device.explicit || !t.explicit) &&
@@ -833,7 +830,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                   {tracks.length > 0 ? (
                     <Rows tracks={tracks} />
                   ) : (
-                    !busy && !embedded.length && (
+                    !busy && (
                       <Empty
                         text={
                           library
@@ -845,7 +842,6 @@ export function SearchPage({ explore }: { explore: boolean }) {
                       />
                     )
                   )}
-                  {embedded.length > 0 && <EmbeddedSongs key={q} songs={embedded} />}
                   {!library && !natural && (personal || s.available.musicbrainz) && (
                     <div className="referenceList">
                       <button
@@ -978,7 +974,7 @@ export function Collection({ page }: { page: string }) {
   useEffect(() => {
     let active=true
     setArtistInfo(null);setDiscography([]);setDiscOffset(null);setDiscError(false);setDiscLoading(false)
-    if(kind!=='artist'||!aid||!['Audius','MusicBrainz'].includes(id))return
+    if(kind!=='artist'||!aid||!['Audius','MusicBrainz','Jamendo'].includes(id))return
     const base='v1/artists/'+encodeURIComponent(id)+'/'+encodeURIComponent(aid)
     api(base).then(x=>{if(active)setArtistInfo(x)}).catch(()=>{})
     setDiscLoading(true)
@@ -1495,6 +1491,7 @@ export function TrackMenu({ t, close }: { t: Track; close: () => void }) {
             Licencia CC BY 4.0
           </a>
         )}
+        {t.source === 'Jamendo' && t.licenseUrl && <a href={t.licenseUrl} target="_blank" rel="noreferrer">Licencia Creative Commons · {t.artist}</a>}
         <a href={t.link} target="_blank" rel="noreferrer">
           <ExternalLink /> Abrir en {t.source}
         </a>

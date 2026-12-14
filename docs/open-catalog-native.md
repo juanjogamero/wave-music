@@ -1,0 +1,9 @@
+# Catálogo abierto nativo · 14/12/2026
+
+La edición personal retira el piloto Audiomack: los reproductores incrustados no acreditan reproducción gratuita en España ni ausencia de anuncios. El usuario ha mostrado una pista con candado.
+
+Se añade un adaptador de Jamendo a través de la API pública de Openverse (https://api.openverse.org/v1/). Se aceptan exclusivamente resultados musicales con licencia declarada CC BY o CC0, identidad de pista/autor, duración superior o igual a un minuto, enlace al titular y URL de audio publicada por el índice que coincide con el identificador de Jamendo. La resolución vuelve a consultar la ficha al reproducir y rechaza cambios de identidad, duración, licencia y enlaces fuera de los dominios admitidos. No se fabrican URLs, no se evaden restricciones ni se descargan archivos para redistribuirlos. La interfaz mantiene crédito y enlace de licencia. El índice puede estar desactualizado y una licencia declarada no acredita necesariamente titularidad.
+
+Se conserva el reproductor nativo con su cola y saltos, sin contratar servicios. El adaptador solo está disponible en la edición personal; no se modifica el servidor familiar. La prueba de publicación exige comprobar una grabación de control de licencia abierta en Chromium, duración, avance y salto cerca del final, además de las pruebas locales sintéticas. Eso no certifica el resto del catálogo ni su acceso en España.
+
+Las consultas públicas al índice Jamendo/Openverse para Yan Block y Estopa devolvieron cero resultados con los filtros de licencia utilizados. Dogmazic declara más de 61.000 pistas libres, pero sus endpoints consultados requieren autenticación; no se integra. Spotify Web Playback SDK requiere Premium (https://developer.spotify.com/policy). No se ha conseguido una fuente autorizada equivalente a Spotify con coste cero y sin publicidad. CAT-03 permanece bloqueada. No se habilita ninguna fuente pirata.
