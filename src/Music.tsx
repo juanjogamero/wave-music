@@ -1,4 +1,4 @@
-import { audioResults, asksVersion, type Reference } from './unified.ts'
+import { audioResults, asksVersion, nameMatches, searchMatches, type Reference } from './unified.ts'
 import channels from '../scripts/channels.json'
 import { loadIndex, videoId } from './youtube.ts'
 import { Outside, mixes, mixName, Quick, SearchHistory } from './Extended.tsx'
@@ -390,7 +390,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
     [profiles, profile] = useState<any[]>([])
   const [library, inLibrary] = useState(false),
     [versions, showVersions] = useState(false),
-    [details, showDetails] = useState(false),
+    [details, showDetails] = useState(true),
     [refs, setRefs] = useState<Reference[]>([]),
     [refStatus, describe] = useState(''),
     [more, nextPage] = useState(false),
@@ -417,7 +417,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
     group([])
     fail('')
     showVersions(asksVersion(q))
-    showDetails(false)
+    showDetails(true)
   }, [q])
   useEffect(() => {
     const id = videoId(q)
@@ -508,7 +508,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
   useEffect(() => {
     setRefs([])
     describe('')
-    if (!details || library || !q || videoId(q)) return
+    if (library || natural || q.length < 2 || videoId(q) || (!personal && !s.available.musicbrainz)) return
     let on = true
     describe('Buscando fichas…')
     const timer = setTimeout(
@@ -538,14 +538,17 @@ export function SearchPage({ explore }: { explore: boolean }) {
       on = false
       clearTimeout(timer)
     }
-  }, [q, page, details, library, retryId])
+  }, [q, page, natural, library, retryId, s.available.musicbrainz])
   useEffect(() => {
     if (videoId(q)) return
     if (!device.recentSearch || s.prefs.private || q.length < 2) return
     const timer = setTimeout(() => rememberQuery(q.slice(0, 150)), 1200)
     return () => clearTimeout(timer)
   }, [q, device.recentSearch, s.prefs.private])
-  const knownArtist = !library && Object.keys(channels).some((n) => norm(n) === norm(q))
+  const knownArtist = !library && (
+    Object.keys(channels).some((n) => norm(n) === norm(q)) ||
+    refs.some((t) => norm(t.artist) === norm(q))
+  )
   const local = s.tracks.filter(
     (t) =>
       natural ||
@@ -563,14 +566,29 @@ export function SearchPage({ explore }: { explore: boolean }) {
       !s.prefs.blocks.includes(t.id) &&
       !s.prefs.blocks.includes(t.artist),
   )
-  const extraRefs = refs.filter(
+  const matchingRefs = refs.filter(
     (t) =>
       (device.explicit || !t.explicit) &&
-      (versions || !asksVersion(t.title)) &&
-      !tracks.some((x) => norm(x.artist) === norm(t.artist) && norm(x.title) === norm(t.title)),
-  )
+      !s.prefs.blocks.includes(t.artist) &&
+      searchMatches(q, [t.artist, t.title, t.album || '']) &&
+      (!knownArtist || nameMatches(t.artist, q)) &&
+      (versions || !asksVersion(t.title)),
+  ).sort((a, b) => Number(norm(b.artist) === norm(q)) - Number(norm(a.artist) === norm(q)))
+  const extraRefs = [...new Map(matchingRefs.map((t) => [t.id, t])).values()]
+  const refArtists = [...new Map(
+    matchingRefs.filter((t) => nameMatches(t.artist, q))
+      .map((t) => [t.artistId || norm(t.artist), t]),
+  ).values()]
+  const refAlbums = [...new Map(
+    matchingRefs.filter((t) => t.album && (nameMatches(t.artist, q) || nameMatches(t.album, q)))
+      .map((t) => [t.albumId || norm(t.artist + ' ' + t.album), t]),
+  ).values()]
+  const matchingProfiles = profiles.filter((t) => nameMatches(t.name, q))
+    .sort((a, b) => Number(norm(b.name) === norm(q)) - Number(norm(a.name) === norm(q)))
+  const matchingGroups = groups.filter((t) => searchMatches(q, [t.name, t.artist]))
   const matches = s.lists.filter((l) => norm(l.name).includes(norm(q)))
-  const artists = [...new Map(tracks.map((t) => [t.artistId, t])).values()].filter((t) => t.artistId)
+  const artists = [...new Map(tracks.map((t) => [t.artistId, t])).values()]
+    .filter((t) => t.artistId && nameMatches(t.artist, q))
   const albums = [...new Map(tracks.filter((t) => t.album).map((t) => [t.album, t])).values()]
   return (
     <>
@@ -717,9 +735,39 @@ export function SearchPage({ explore }: { explore: boolean }) {
                 </p>
               )}
               {natural && <p className="subtle">Reglas activas · {Object.values(r).join(' · ')}</p>}
-              {kind === 'Artistas' && profiles.length > 0 && (
+              {!library && ['Todo', 'Artistas'].includes(kind) && refArtists.length > 0 && (
+                <section className="referenceList">
+                  <h2>Artistas · fichas externas</h2>
+                  <p className="subtle">Identidad de catálogo; no confirma audio en WAVE.</p>
+                  {refArtists.map((t) => (
+                    <a className="recordLink" key={t.artistId || t.artist} href={t.artistUrl || t.url}
+                      target="_blank" rel="noreferrer">
+                      <b>{t.artist}</b>
+                      <small>{t.artistUrl ? 'Ficha de artista' : 'Canción de referencia'} ↗</small>
+                    </a>
+                  ))}
+                </section>
+              )}
+              {!library && kind === 'Álbumes' && refAlbums.length > 0 && (
+                <section className="referenceList">
+                  <h2>Álbumes · fichas externas</h2>
+                  {refAlbums.map((t) => (
+                    <a className="recordLink" key={t.albumId || t.artist + t.album} href={t.albumUrl || t.url}
+                      target="_blank" rel="noreferrer">
+                      <span><b>{t.album}</b><small>{t.artist}</small></span>
+                      <small>{t.albumUrl ? 'Ficha de álbum' : 'Canción de referencia'} ↗</small>
+                    </a>
+                  ))}
+                </section>
+              )}
+              {!library && ['Artistas', 'Álbumes'].includes(kind) && refStatus && (
+                <p className="subtle" role="status">{refStatus}</p>
+              )}
+              {kind === 'Artistas' && matchingProfiles.length > 0 && (
+                <>
+                <h2>Perfiles de Audius</h2>
                 <div className="gallery">
-                  {profiles.map((t) => (
+                  {matchingProfiles.map((t) => (
                     <a href={'#artist/Audius/' + t.id} key={t.id}>
                       {t.art?.startsWith('https://') ? (
                         <img className="art" loading="lazy" alt="" src={t.art} />
@@ -730,10 +778,11 @@ export function SearchPage({ explore }: { explore: boolean }) {
                     </a>
                   ))}
                 </div>
+                </>
               )}
               {['Álbumes', 'Playlists'].includes(kind) && (
                 <div className="gallery">
-                  {groups
+                  {matchingGroups
                     .filter((t) => !!t.album === (kind === 'Álbumes'))
                     .map((t) => (
                       <a href={'#set/' + t.id} key={t.id}>
@@ -749,7 +798,8 @@ export function SearchPage({ explore }: { explore: boolean }) {
                 </div>
               )}
               {kind === 'Artistas' &&
-                !profiles.length &&
+                !matchingProfiles.length &&
+                !refArtists.length &&
                 (artists.length ? (
                   <div className="gallery">
                     {artists.map((t) => (
@@ -763,7 +813,8 @@ export function SearchPage({ explore }: { explore: boolean }) {
                   <Empty text="No aparecen artistas en estos resultados." />
                 ))}
               {kind === 'Álbumes' &&
-                !groups.some((x) => x.album) &&
+                !matchingGroups.some((x) => x.album) &&
+                !refAlbums.length &&
                 (albums.length ? (
                   <div className="stack">
                     {albums.map((t) => (
@@ -779,7 +830,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                   <Empty text="Estas pistas no indican un álbum." />
                 ))}
               {kind === 'Playlists' &&
-                (matches.length || !groups.some((x) => !x.album)) &&
+                (matches.length || !matchingGroups.some((x) => !x.album)) &&
                 (matches.length ? (
                   <div className="stack">
                     {matches.map((l) => (
@@ -831,14 +882,14 @@ export function SearchPage({ explore }: { explore: boolean }) {
                         aria-expanded={details}
                         onClick={() => showDetails(!details)}
                       >
-                        {details ? 'Ocultar fichas sin audio' : 'Ver también fichas sin audio'}
+                        {details ? 'Ocultar fichas externas' : 'Ver fichas externas'}
                       </button>
                       {details && (
                         <>
                           <p className="subtle">
                             {refStatus ||
                               (extraRefs.length
-                                ? 'Enlaces externos · Sin reproducción en WAVE'
+                                ? 'Referencias externas · No garantizan audio reproducible en WAVE'
                                 : 'Sin fichas adicionales con estos filtros.')}
                           </p>
                           {extraRefs.map((t) => (
@@ -871,7 +922,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                       Página anterior
                     </button>
                   )}
-                  {(more || (details && refs.length >= 20)) && (
+                  {(more || refs.length >= 20) && (
                     <button className="btn" onClick={() => turn(page + 1)}>
                       Siguiente página
                     </button>
