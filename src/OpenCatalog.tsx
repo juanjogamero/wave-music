@@ -83,7 +83,7 @@ export function OpenCatalog({query,tab,onSearch}:{query:string;tab:string;onSear
       {photo&&<small>Foto: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author} · {photo.license} · Wikimedia Commons</a></small>}
       <div className="actions"><a className="btn" href={link(detail)} target="_blank" rel="noreferrer">Ficha original <ExternalLink size={15}/></a>{edition&&<a className="btn" href={'https://musicbrainz.org/release/'+edition} target="_blank" rel="noreferrer">Edición consultada</a>}</div></>}
     {!detail&&<p className="waveOpenNote">Búsqueda en directo, sin limitarse a los canales de YouTube. Son fichas de catálogo, no audio disponible garantizado.</p>}
-    {rows.length>0&&<div className="waveOpenRows">{rows.map(e=><article className="waveOpenRow" key={e.id}>
+    {rows.length>0&&<div className="waveOpenRows">{rows.map((e,i)=><article className="waveOpenRow" key={e.id+'-'+i}>
       <button className="waveOpenArt" aria-label={'Ver '+e.title} onClick={()=>e.kind==='recording'?onSearch([e.artist,e.title].filter(Boolean).join(' ')):open(e)}><Artwork key={e.id} entry={e}/></button>
       <div className="waveOpenText">{e.kind==='recording'?<a className="one" href={link(e)} target="_blank" rel="noreferrer">{e.title}</a>:<button className="one" onClick={()=>open(e)}>{e.title}</button>}<small>{[e.artist,e.album,e.type,e.date,duration(e.ms)].filter(Boolean).join(' · ')}</small></div>
       {e.kind==='recording'?<button className="btn" onClick={()=>onSearch([e.artist,e.title].filter(Boolean).join(' '))}>Buscar audio</button>:<button className="btn" onClick={()=>open(e)}>Ver ficha</button>}
