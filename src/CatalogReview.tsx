@@ -18,7 +18,8 @@ export function musicCandidates(items: Video[], query: string, versions = false)
 }
 
 export function CatalogReview() {
-  const { query, search } = useWave()
+  const { query: initialQuery } = useWave()
+  const [query, search] = useState(initialQuery)
   const [rows, setRows] = useState<Video[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
