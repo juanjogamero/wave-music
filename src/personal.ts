@@ -72,7 +72,7 @@ export async function local(path: string, d?: any): Promise<any> {
       },{
         name:'Archive',async search(term,offset) {
           const albums=await releases(term,Math.floor(offset/24),4)
-          const results=await Promise.allSettled(albums.map(a=>openRelease(a.id)))
+          const results=await Promise.allSettled(albums.map((a: {id:string})=>openRelease(a.id)))
           if(albums.length && results.every(r=>r.status==='rejected')) throw Error('Archivo no responde')
           return {tracks:results.flatMap(r=>r.status==='fulfilled'?r.value:[]),more:albums.length>=4,
             partial:results.some(r=>r.status==='rejected')}
