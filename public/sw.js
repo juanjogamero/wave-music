@@ -11,14 +11,9 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  if(await legacy())await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
- const migrate=await legacy()
  for(const n of await caches.keys())if(n.startsWith(key)&&n!==version)await caches.delete(n)
  await self.clients.claim()
- if(migrate){
-   // Reload only existing personal-edition windows, preserving hash and local storage.
-   const windows=await self.clients.matchAll({type:'window'})
-   await Promise.allSettled(windows.filter(c=>ownPage(new URL(c.url))).map(c=>c.navigate(c.url)))
- }
+
 })()))
 self.addEventListener('message',e=>{if(e.data==='update')self.skipWaiting()})
 self.addEventListener('fetch',e=>{
@@ -30,7 +25,7 @@ self.addEventListener('fetch',e=>{
    e.respondWith((async()=>{
      try{
        const response=await fetch(r,{cache:'no-store'})
-       if(response.ok)return response
+       if(response.status<500)return response
      }catch{}
      return (await caches.open(version)).match(new URL('index.html',scope).href).then(x=>x||Response.error())
    })())
