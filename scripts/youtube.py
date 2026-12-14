@@ -101,7 +101,19 @@ def main():
         previous_api = any(v.get("music") for v in previous.get("items", []))
         if previous_api and (not key or any(x["mode"] == "failed" for x in coverage)):
             sys.exit("No se sustituye un histórico API por un índice incompleto. Se conserva el anterior.")
-    output = {"updated": int(time.time()), "items": list(items.values()), "coverage": coverage}
+    profiles = {}
+    if key and not fixture:
+        try:
+            channel_data = get("channels", part="snippet", id=",".join(channels.values()))["items"]
+            for entry in channel_data:
+                snippet = entry.get("snippet", {})
+                thumbs = snippet.get("thumbnails", {})
+                image = (thumbs.get("high") or thumbs.get("medium") or thumbs.get("default") or {}).get("url")
+                profiles[entry["id"]] = {"image": image, "description": snippet.get("description", "")[:1000]}
+        except Exception as exc:
+            print("Perfiles de artistas", type(exc).__name__, file=sys.stderr)
+    output = {"updated": int(time.time()), "items": list(items.values()), "coverage": coverage, "profiles": profiles}
+    print("Perfiles de canal recuperados:", len(profiles))
     path.write_text(json.dumps(output,ensure_ascii=False,separators=(',',':'))+"\n")
     print(len(items), "publicaciones de",sum(bool(b) for b in batches),"canales")
     print("Canales recorridos hasta el final:", sum(x["complete"] for x in coverage))
