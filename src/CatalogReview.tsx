@@ -7,6 +7,7 @@ import { norm } from './identity.ts'
 import channels from '../scripts/channels.json'
 import { Loading, Empty } from './ui.tsx'
 import { OpenCatalog } from './OpenCatalog.tsx'
+import { findCatalogAudio } from './catalogAudio.ts'
 
 // Channel publications are candidates, not verified recordings or album artwork.
 export function musicCandidates(items: Video[], query: string, versions = false) {
@@ -194,7 +195,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       {liveQuery === q && liveStatus && <p role="status">{liveStatus}</p>}
       {historyQuery === q && historyStatus && <p role="status">{historyStatus}</p>}
       {searching && q && <div className="actions">{personal && knownChannel && !!key.trim() && <button className="btn" disabled={historyBusy} onClick={() => void searchHistory()}>{historyBusy ? 'Consultando histórico…' : 'Cargar histórico del artista'}</button>}<a className="btn" href={'https://music.youtube.com/search?q=' + encodeURIComponent(q)} target="_blank" rel="noreferrer">Más música en YouTube Music <ExternalLink size={15}/></a><a className="btn" href={'https://open.spotify.com/search/' + encodeURIComponent(q)} target="_blank" rel="noreferrer">Buscar en Spotify <ExternalLink size={15}/></a></div>}
-      {searching && q && tab !== 'Playlists' && <OpenCatalog key={q+'|'+tab} query={q} tab={tab} onSearch={term => {setTab('Todo'); search(term)}}/>}
+      {searching && q && tab !== 'Playlists' && <OpenCatalog key={q+'|'+tab} query={q} tab={tab} findAudio={entry => findCatalogAudio(entry,rows)?.id} playAudio={id => {const v=rows.find(item=>item.id===id); if(v) play(v)}}/>}
       {direct && <a className="btn" href={'https://www.youtube.com/watch?v=' + direct} target="_blank" rel="noreferrer">Abrir enlace en YouTube</a>}
       {loading && !matches.length ? <Loading /> : error && !matches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
         {home && hero && <section className="hero waveCatalogHero">
