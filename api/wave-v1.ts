@@ -5,7 +5,7 @@ import { saveTracks } from './db.ts'
 import { ensure, Failure, tid, uuid } from './auth.ts'
 import type { Track, Config } from '../src/model.ts'
 import { audius, fullSearch, getSet, artistTracks, artistProfile, artistReleases,
-  musicbrainz, mbArtistSearch, mbArtistProfile, mbArtistTracks, mbArtistReleases, mbRelease, resolve } from './providers.ts'
+  musicbrainz, mbArtistSearch, mbArtistProfile, mbArtistTracks, mbArtistReleases, mbRelease, mbReleaseSearch, resolve } from './providers.ts'
 import { settings } from './ops.ts'
 import { state } from './library.ts'
 import { recommend } from '../src/discover.ts'
@@ -69,11 +69,12 @@ export function waveApi(q: SQL) {
         partial:a.status==='rejected'||b.status==='rejected'}
     }})
     if (cfg.musicbrainz) adapters.push({name:'MusicBrainz',async search(term,offset) {
-      const [a,b] = await Promise.allSettled([musicbrainz.search(term,offset),mbArtistSearch(term,offset)])
-      if (a.status === 'rejected' && b.status === 'rejected') throw Error('MusicBrainz no responde')
+      const [a,b,c] = await Promise.allSettled([musicbrainz.search(term,offset),mbArtistSearch(term,offset),mbReleaseSearch(term,offset)])
+      if (a.status === 'rejected' && b.status === 'rejected' && c.status === 'rejected') throw Error('MusicBrainz no responde')
       const tracks = a.status === 'fulfilled' ? a.value : []
       const artists = b.status === 'fulfilled' ? b.value.map((x: {id:string;name:string})=>({...x,source:'MusicBrainz' as const})) : []
-      return {tracks,artists,more:tracks.length>=24||artists.length>=24,partial:a.status==='rejected'||b.status==='rejected'}
+      const releases = c.status === 'fulfilled' ? c.value.map((x: {id:string;name:string;artist:string;album:boolean})=>({...x,source:'MusicBrainz' as const})) : []
+      return {tracks,artists,releases,more:[tracks,artists,releases].some(x=>x.length>=24),partial:a.status==='rejected'||b.status==='rejected'||c.status==='rejected'}
     }})
     const result = await searchCatalog(adapters,term,offset,p.clean,p.blocks)
     if (adapters.length && result.providers.every(a=>a.status==='error')) throw new Failure(503,'No se pudo consultar el catálogo')
