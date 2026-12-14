@@ -461,7 +461,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
               add(x.tracks)
               profile(x.artists || [])
               group(x.sets || [])
-              if (x.tracks.length >= 20) nextPage(true)
+              if (x.tracks.length >= 24 || (x.artists || []).length >= 24 || (x.sets || []).length >= 24) nextPage(true)
             },
           ),
         )
