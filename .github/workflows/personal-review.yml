@@ -20,7 +20,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci && npm test
-      - name: Comprobar índice existente sin alterar el catálogo durante la restauración visual
+      - run: python3 scripts/test_youtube_history.py
+      - name: Comprobar índice existente antes de publicar la búsqueda histórica
         run: |
           node -e "const x=require('./public/youtube.json'); console.log('Índice parcial:', x.items.length, 'publicaciones; fecha:', new Date(x.updated*1000).toISOString()); if(!Array.isArray(x.items)||!x.items.length) process.exit(1)"
       - name: Compilar y comprobar la edición personal
@@ -47,6 +48,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git diff --cached --quiet || git commit -m 'Restaurar diseño original WAVE con catálogo parcial'
+          git diff --cached --quiet || git commit -m 'Publicar búsqueda histórica de WAVE con catálogo parcial'
           git push origin HEAD:refs/heads/gh-pages
           echo "::notice::La rama estática se preparó; los pushes con GITHUB_TOKEN no activan por sí mismos GitHub Pages. Verificar despliegue y activar publicación desde una operación autorizada independiente."
