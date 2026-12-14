@@ -1,12 +1,13 @@
 import type { Recording } from './identity.ts'
 export type Role = 'user' | 'dj' | 'admin'
-export type Source = 'Audius' | 'MusicBrainz' | 'SoundCloud'
+export type Source = 'Audius' | 'MusicBrainz' | 'SoundCloud' | 'Archive'
 export type Track = Recording & {
   id: string
   ref: string
   artistId: string
   source: Source
   album?: string
+  thumb?: string
   cover?: string
   mirrors?: string[]
   genre: string

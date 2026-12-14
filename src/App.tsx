@@ -1,3 +1,4 @@
+import { useDevice } from './device.ts'
 import { personal } from './client.ts'
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import {
@@ -45,6 +46,7 @@ const nav = [
   ['community', 'WAVE Connect', Users],
   ['party', 'WAVE Party', Radio],
   ['stats', 'Estadísticas', ChartNoAxesCombined],
+  ['settings', 'Configuración', Settings],
 ] as const
 const bottom = [
   ['home', 'Inicio', House],
@@ -74,7 +76,8 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setToast(''), 3800)
   }
-  const p = useEngine(s, alert, refresh),
+  const device = useDevice()
+  const p = useEngine(s, alert, refresh, hot),
     [section, id] = page.split('/')
   function search(q: string) {
     setQ(q)
@@ -90,7 +93,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
       main.current?.scrollTo(0, 0)
     }
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if (device.shortcuts && (e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault()
         go('search')
         searchRef.current?.focus()
@@ -106,7 +109,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
       window.removeEventListener('hashchange', change)
       window.removeEventListener('keydown', key)
     }
-  }, [])
+  }, [device.shortcuts])
   async function retry() {
     load(true)
     err('')
@@ -172,7 +175,8 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     menu: openMenu,
     edit: (list, ids = []) => setEdit({ list, ids }),
     like: (t) => void act('like', { id: t.id, on: !s.likes.includes(t.id) }),
-    artist: (t) => go('artist/' + t.source + '/' + t.artistId),
+    artist: (t) =>
+      t.source === 'Archive' ? go('archive/' + t.ref) : go('artist/' + t.source + '/' + t.artistId),
     follow: (t) =>
       void act('follow', {
         id: t.id,
@@ -219,11 +223,14 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
     return <Collection key={page} page={page} />
   }
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={device.lessMotion ? 'always' : 'user'}>
       <Context.Provider value={ctx}>
         <div
           className={
             'shell ' +
+            (device.lessMotion ? 'still ' : '') +
+            (device.contrast ? 'contrast ' : '') +
+            (device.simple ? 'simple ' : '') +
             (p.current ? 'hasTrack ' : '') +
             (p.panel ? 'withPanel ' : '') +
             (cfg.theme === 'Claro' ? 'light ' : cfg.theme === 'OLED' ? 'oled ' : '') +
@@ -261,7 +268,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
                   onFocus={() => go('search')}
                   onChange={(e) => search(e.target.value)}
                 />
-                <kbd>Ctrl K</kbd>
+                {device.shortcuts && <kbd>Ctrl K</kbd>}
               </div>
             </div>
             <div className="topSide">
@@ -406,6 +413,7 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
             </Suspense>
             <div className="footnote">
               <AudioLines size={17} /> WAVE Music · Catálogo parcial de Audius
+              {personal ? ' e Internet Archive' : ''}
               {personal && ' · Biblioteca local'}
             </div>
           </main>

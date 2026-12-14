@@ -15,3 +15,7 @@ Se comparte el cliente Audius entre el servidor y la edición personal. Esta úl
 
 ## Revisión para GitHub Pages
 El propietario solicitó una URL pública de revisión. Se separó el código en main del sitio estático en gh-pages. El perfil inicial es genérico y el acceso multiusuario requiere un servidor independiente.
+
+## 14 de diciembre de 2026 · Catálogo y ajustes
+
+Nuevos mixes por estilos, artistas, navegación por géneros, accesos recientes, orden y búsqueda de listas, 13 interruptores por navegador, segunda fuente de audio con licencia declarada y enlaces comerciales externos. Comprobaciones de regresión para Pages y para el adaptador de Internet Archive.

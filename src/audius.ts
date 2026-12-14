@@ -136,6 +136,7 @@ export function createAudius(
       key: x.musical_key,
       bpm: x.bpm,
       link: 'https://audius.co' + x.permalink,
+      thumb: https(x.artwork?.['150x150']) ? x.artwork['150x150'] : undefined,
       cover: https(art) ? art : undefined,
       mirrors: https(art)
         ? (x.artwork.mirrors || [])

@@ -1,3 +1,5 @@
+import { Options } from './Options.tsx'
+import { updateDevice, standard } from './device.ts'
 import { personal } from './client.ts'
 import { useEffect, useState } from 'react'
 import { api, forget, go, saveFile, unique } from './client.ts'
@@ -323,7 +325,7 @@ export default function Account({ tab }: { tab: string }) {
   }
   return (
     <div className="settings">
-      <h1>Tu cuenta</h1>
+      <h1>Configuración</h1>
       <p>
         {personal ? 'Solo en este navegador' : s.me.email} ·{' '}
         {s.me.role === 'admin' ? 'Administrador' : s.me.role === 'dj' ? 'DJ' : 'Usuario'}
@@ -334,6 +336,7 @@ export default function Account({ tab }: { tab: string }) {
         {s.me.role === 'admin' && <a href="#admin">Administración</a>}
         {s.me.role === 'dj' && c.studio && <a href="#studio">Studio</a>}
       </div>
+      <Options />
       <form onSubmit={save} key={s.rev} className="stack">
         <h2>Perfil musical</h2>
         <div className="formgrid">
@@ -476,6 +479,9 @@ export default function Account({ tab }: { tab: string }) {
                   'Eliminar tu cuenta y bibliotecas de forma permanente. Escribe tu correo para confirmar.',
                 )
             if (email && (await act('erase', { email }))) {
+              updateDevice(standard)
+              localStorage.removeItem('wave.queries')
+              localStorage.removeItem('wave.volume')
               localStorage.removeItem('wave.dj.' + s.me.id)
               forget()
             }

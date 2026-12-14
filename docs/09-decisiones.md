@@ -21,3 +21,7 @@ El propietario solicitó ver WAVE ya. Se separó la revisión privada del lanzam
 
 ## Revisión para GitHub Pages
 El propietario solicitó una URL pública de revisión. Se separó el código en main del sitio estático en gh-pages. El perfil inicial es genérico y el acceso multiusuario requiere un servidor independiente.
+
+## Descubrimiento en Pages
+
+Por petición del propietario se amplía Inicio con mixes, artistas y accesos personales. Ajustes del dispositivo se guardan automáticamente. Perfil, apariencia y modos conservan el formulario de guardado. Para mantener los datos existentes se usa la misma clave de biblioteca. Separación explícita de enlaces comerciales y transporte autorizado. El acceso a los archivos de Studio permanece local.

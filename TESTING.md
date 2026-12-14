@@ -67,3 +67,7 @@ No se ejecutaron los 100 saltos reales, diez reproducciones externas simultánea
 
 ## Comprobación adicional del 14 de diciembre de 2026
 Pasaron 41 pruebas Vitest en 4 archivos, incluidas 3 de la edición personal. Ambas compilaciones superaron la comprobación de recursos bajo /wave-music/. En Chrome de escritorio, antes de corregir el singular del contador, la vista personal cargó tendencias y resultados de Ronnie Stelly. La reproducción avanzó hasta 11,4 s durante la búsqueda y el favorito sobrevivió a la recarga. El alojamiento confirmó el despliegue. Esta comprobación no cubre reproducción completa, iPhone, audio en segundo plano ni sincronización. Los informes en reports pertenecen a la versión anterior de 38 pruebas. No se repitió la batería Playwright en esta revisión.
+
+## Actualización de descubrimiento
+
+Pasaron 43 pruebas Vitest y las siete pruebas de Playwright de la edición con servidor en Chromium. El lanzador del sistema no tenía el ejecutable, se repitió con Chromium de @sparticuz. Para comprobar la edición de Pages ejecuta en Bash `BASE_PATH=/wave-music/ npm run build -- --mode personal && node scripts/check-pages.ts && node scripts/check-personal.ts` con Chromium de Playwright instalado o con CHROMIUM_PATH definido. Pasaron 390, 768 y 1440 píxeles con fuentes externas bloqueadas en la prueba de interfaz. No equivale a dispositivos físicos. El script comprueba persistencia de ajustes y anchura de las secciones.

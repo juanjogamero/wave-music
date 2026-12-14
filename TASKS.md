@@ -44,5 +44,10 @@ Corte 0.1.0, 14 de diciembre de 2026. **Probado** significa evidencia del criter
 
 ## Revisión privada de diciembre de 2026
 - [x] Generar y desplegar edición personal en alojamiento restringido. Ver DEPLOYMENT.md y TESTING.md.
-- [ ] Verificar Pages en la rama gh-pages después de publicar la compilación personal.
+- [x] Verificar Pages en la rama gh-pages después de publicar la primera compilación personal.
 - [ ] Validar en iPhone físico y desplegar el servidor antes de invitar familiares.
+
+## Ampliación de Pages
+- [x] Probar búsqueda por género, combinar consultas y separar resultados comerciales de la reproducción.
+- [x] Añadir preferencias de reproducción, ahorro de datos, accesibilidad e Inicio. Verificar persistencia y anchos.
+- [ ] Validar catálogo comercial completo, calidad adaptable, normalización, transiciones y reproducción en segundo plano en dispositivos físicos. Las funciones de mezcla se reservan al material autorizado.

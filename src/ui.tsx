@@ -1,3 +1,4 @@
+import { useDevice } from './device.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import type { Track } from './model.ts'
@@ -33,7 +34,8 @@ export function Art({
 }) {
   const [i, setI] = useState(0)
   useEffect(() => setI(0), [t?.cover])
-  const url = t && [t.cover, ...(t.mirrors || [])][i]
+  const { compactArt } = useDevice()
+  const url = t && [compactArt && t.thumb ? t.thumb : t.cover, ...(t.mirrors || [])][i]
   return url ? (
     <img
       className={'art ' + className}

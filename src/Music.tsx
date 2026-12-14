@@ -1,3 +1,5 @@
+import { Outside, mixes, mixName, Quick, SearchHistory } from './Extended.tsx'
+import { useDevice, rememberQuery } from './device.ts'
 import { personal } from './client.ts'
 import { useEffect, useState } from 'react'
 import {
@@ -197,14 +199,14 @@ export function Rows({
     </div>
   )
 }
-function Rail({ title, xs }: { title: string; xs: Track[] }) {
+function Rail({ title, xs, href }: { title: string; xs: Track[]; href?: string }) {
   const { menu, artist } = useWave(),
     [node, setNode] = useState<HTMLDivElement | null>(null)
   if (!xs.length) return null
   return (
     <section className="railWrap">
       <div className="line">
-        <h2>{title}</h2>
+        <h2>{href ? <a href={href}>{title} ↗</a> : title}</h2>
         {xs.length > 4 && (
           <div className="arrows">
             {[-1, 1].map((n) => (
@@ -242,6 +244,7 @@ function Rail({ title, xs }: { title: string; xs: Track[] }) {
 }
 export function Home() {
   const { hot, radar, s, all, loading, problem, retry, search, like, menu, artist, settings } = useWave()
+  const device = useDevice()
   const [spot, setSpot] = useState(0),
     [interests, choose] = useState<string[]>([])
   const pool = hot
@@ -264,7 +267,7 @@ export function Home() {
         .filter(Boolean),
     )
   const sections: Record<string, React.ReactNode> = {
-    Destacados: hero && (
+    Destacados: device.showHero && hero && (
       <section className="hero">
         <Art t={hero} className="heroBG" priority />
         <div className="heroBody">
@@ -321,6 +324,7 @@ export function Home() {
           </button>
         ))}
       </div>
+      <Quick recent={recent} />
       {loading && <Loading />}
       {problem && (
         <Empty text={problem}>
@@ -361,6 +365,8 @@ export function Home() {
           )}
         </div>
       ))}
+      {personal && device.showMixes && !device.compactArt && <DailyMixes />}
+      {device.showArtists && <Artists tracks={hot} />}
       {!!hot.length && (
         <section className="mt-7">
           <div className="line">
@@ -388,11 +394,14 @@ export function SearchPage({ explore }: { explore: boolean }) {
     [page, turn] = useState(0),
     [rules, tune] = useState(false),
     [custom, apply] = useState<Rule>({})
+  const device = useDevice()
   const q = explore ? '' : query.trim(),
     r = parse(q),
-    natural = !!(r.from || r.min || r.max || (r.remix && q.length > 9)),
+    natural = /\bbpm\b|sin canciones lentas|para entrenar|^entre (19|20)\d\d/i.test(q),
     term = natural ? r.genre || (r.remix ? 'Remix' : 'Workout') : q
   useEffect(() => {
+    setKind('Todo')
+    apply({})
     turn(0)
     set([])
     video([])
@@ -401,7 +410,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
     fail('')
   }, [q, source])
   useEffect(() => {
-    if (!term || source === 'Biblioteca') {
+    if (!term || ['Biblioteca', 'Comercial', 'Archivo'].includes(source)) {
       wait(false)
       return
     }
@@ -430,6 +439,12 @@ export function SearchPage({ explore }: { explore: boolean }) {
       clearTimeout(id)
     }
   }, [term, page, source, q])
+  useEffect(() => {
+    if (!device.recentSearch || s.prefs.private || q.length < 2) return
+    const timer = setTimeout(() => rememberQuery(q.slice(0, 150)), 1200)
+    return () => clearTimeout(timer)
+  }, [q, device.recentSearch, s.prefs.private])
+  const external = source === 'Comercial' || source === 'Archivo'
   const local = s.tracks.filter(
     (t) =>
       natural ||
@@ -456,13 +471,28 @@ export function SearchPage({ explore }: { explore: boolean }) {
       </label>
       {!q ? (
         <>
-          <div className="genres">
-            {[...genres, 'Breakbeat', 'Afro House'].map((k) => (
-              <button key={k} onClick={() => search(k)}>
-                {k}
-              </button>
-            ))}
+          <SearchHistory />
+          <h2>Explorar todo</h2>
+          <div className="genres discoverGrid">
+            {[...mixes, 'Breakbeat', 'Afro House', 'Reggaetón', 'Flamenco', 'Mashup', 'Remix'].map(
+              (k, i) => (
+                <button
+                  key={k}
+                  onClick={() =>
+                    personal && mixes.includes(k) ? go('mix/' + encodeURIComponent(k)) : search(k)
+                  }
+                >
+                  {mixName(k)}
+                  {hot[i] && <Art t={hot[i]} />}
+                </button>
+              ),
+            )}
           </div>
+          {personal && (
+            <a href="#open" className="btn">
+              Explorar música abierta
+            </a>
+          )}
           <h2>Tendencias de Audius</h2>
           {loading ? (
             <Loading />
@@ -481,6 +511,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
           <div className="chips">
             {[
               'Audius',
+              ...(personal ? ['Comercial', 'Archivo'] : []),
               'Biblioteca',
               ...(s.available.musicbrainz ? ['MusicBrainz'] : []),
               ...(s.available.youtube ? ['YouTube'] : []),
@@ -489,13 +520,13 @@ export function SearchPage({ explore }: { explore: boolean }) {
                 {k}
               </button>
             ))}
-            {source !== 'YouTube' && (
+            {!external && source !== 'YouTube' && (
               <button onClick={() => tune(!rules)}>
                 <SlidersHorizontal size={15} /> Filtros
               </button>
             )}
           </div>
-          {source !== 'YouTube' && (
+          {!external && source !== 'YouTube' && (
             <div className="tabs">
               {['Todo', 'Canciones', 'Artistas', 'Álbumes', 'Playlists'].map((k) => (
                 <button aria-pressed={k === kind} key={k} onClick={() => setKind(k)}>
@@ -504,7 +535,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
               ))}
             </div>
           )}
-          {rules && (
+          {!external && rules && (
             <div className="formgrid">
               {(
                 [
@@ -536,7 +567,17 @@ export function SearchPage({ explore }: { explore: boolean }) {
               </button>
             </div>
           )}
-          {busy ? (
+          {external ? (
+            <Outside
+              key={source + q}
+              q={q}
+              apple={source === 'Comercial'}
+              onFind={(v) => {
+                setSource('Audius')
+                search(v)
+              }}
+            />
+          ) : busy ? (
             <Loading />
           ) : error ? (
             <Empty text={error} />
@@ -670,6 +711,8 @@ export function SearchPage({ explore }: { explore: boolean }) {
 }
 export function Collection({ page }: { page: string }) {
   const { s, all, edit, act, radar, sync, follow, alert, artist, search } = useWave()
+  const [libraryQuery, setLibraryQuery] = useState(''),
+    [sort, order] = useState('Recientes')
   const [kind, id, aid] = page.split('/'),
     [meta, setMeta] = useState<any>(),
     [extra, set] = useState<Track[]>([]),
@@ -679,6 +722,13 @@ export function Collection({ page }: { page: string }) {
     [fault, setFault] = useState('')
   const collection = s.lists.find((l) => l.id === id)
   useEffect(() => {
+    if (kind === 'archive' && id && personal) {
+      wait(true)
+      api('archive/' + id)
+        .then((x) => set(x.tracks))
+        .catch((e) => setFault(e.message))
+        .finally(() => wait(false))
+    }
     if (kind === 'set' && id) {
       wait(true)
       api('catalog?set=' + encodeURIComponent(id))
@@ -698,6 +748,30 @@ export function Collection({ page }: { page: string }) {
     }
   }, [page])
   const byIds = (ids: string[]) => ids.map((k) => all.find((t) => t.id === k)!).filter(Boolean)
+  if (personal && kind === 'open') return <Outside q="" />
+  if (personal && kind === 'mix')
+    return <GenrePage genre={mixes.find((g) => encodeURIComponent(g) === id) || 'Latin'} />
+  if (personal && kind === 'archive')
+    return busy ? (
+      <Loading />
+    ) : fault ? (
+      <Empty text={fault} />
+    ) : (
+      <>
+        <h1>{extra[0]?.album}</h1>
+        <p>
+          {extra[0]?.artist} ·{' '}
+          <a target="_blank" rel="noreferrer" href={extra[0]?.link}>
+            Internet Archive ↗
+          </a>{' '}
+          ·{' '}
+          <a target="_blank" rel="noreferrer" href="https://creativecommons.org/licenses/by/4.0/">
+            CC BY 4.0 ↗
+          </a>
+        </p>
+        <Rows tracks={extra} />
+      </>
+    )
   if (kind === 'set')
     return busy ? (
       <Loading />
@@ -753,6 +827,20 @@ export function Collection({ page }: { page: string }) {
         </div>
         <div className="line">
           <h2>Playlists</h2>
+          <select aria-label="Orden de playlists" value={sort} onChange={(e) => order(e.target.value)}>
+            {['Recientes', 'Nombre', 'Más canciones'].map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </div>
+        <div className="formgrid">
+          <input
+            aria-label="Buscar playlist"
+            type="search"
+            placeholder="Buscar por nombre o carpeta"
+            value={libraryQuery}
+            onChange={(e) => setLibraryQuery(e.target.value)}
+          />
           <select aria-label="Carpeta" value={folder} onChange={(e) => pick(e.target.value)}>
             <option value="">Todas las carpetas</option>
             {[...new Set(s.lists.map((l) => l.folder).filter(Boolean))].map((k) => (
@@ -769,7 +857,18 @@ export function Collection({ page }: { page: string }) {
         )}
         <div className="gallery">
           {s.lists
-            .filter((l) => !folder || l.folder === folder)
+            .filter(
+              (l) =>
+                (!folder || l.folder === folder) &&
+                norm(l.name + ' ' + l.folder).includes(norm(libraryQuery)),
+            )
+            .sort((a, b) =>
+              sort === 'Nombre'
+                ? a.name.localeCompare(b.name, 'es')
+                : sort === 'Más canciones'
+                  ? b.ids.length - a.ids.length
+                  : 0,
+            )
             .map((l) => (
               <a key={l.id} href={'#list/' + l.id}>
                 <Art t={byIds(l.ids)[0]} />
@@ -825,7 +924,13 @@ export function Collection({ page }: { page: string }) {
     const name = t?.artist || s.follows.find((f) => f.id === aid)?.name
     return (
       <>
-        <h1>{name || 'Artista'}</h1>
+        <div className="mixCover people">
+          <Art t={t} />
+          <div>
+            <small>{t?.verified ? 'ARTISTA VERIFICADO' : 'ARTISTA'}</small>
+            <h1>{name || 'Artista'}</h1>
+          </div>
+        </div>
         {t && (
           <button className="btn" onClick={() => follow(t)}>
             {s.follows.some((f) => f.id === aid) ? 'Dejar de seguir' : 'Seguir artista'}
@@ -983,7 +1088,7 @@ export function TrackMenu({ t, close }: { t: Track; close: () => void }) {
           <Heart />
           {s.likes.includes(t.id) ? 'Quitar de Me gusta' : 'Me gusta'}
         </button>
-        {t.artistId && (
+        {t.source !== 'Archive' && t.artistId && (
           <button onClick={() => follow(t)}>
             <Users />
             {s.follows.some((f) => f.id === t.artistId) ? 'Dejar de seguir' : 'Seguir artista'}
@@ -1122,6 +1227,11 @@ export function TrackMenu({ t, close }: { t: Track; close: () => void }) {
             </button>
           ))}
         </details>
+        {t.source === 'Archive' && (
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            Licencia CC BY 4.0
+          </a>
+        )}
         <a href={t.link} target="_blank" rel="noreferrer">
           <ExternalLink /> Abrir en {t.source}
         </a>
@@ -1252,5 +1362,147 @@ export function ListEdit({ list, ids, close }: { list?: List; ids: string[]; clo
         </button>
       </form>
     </Modal>
+  )
+}
+function Artists({ tracks }: { tracks: Track[] }) {
+  const { artist } = useWave()
+  const people = [
+    ...new Map(tracks.filter((t) => t.cover && t.artistId).map((t) => [t.artistId, t])).values(),
+  ].slice(0, 12)
+  if (!people.length) return null
+  return (
+    <section className="railWrap">
+      <h2>Artistas en tendencia</h2>
+      <div className="rail people">
+        {people.map((t) => (
+          <button key={t.artistId} onClick={() => artist(t)}>
+            <Art t={t} />
+            <b className="one">{t.artist}</b>
+            <small>Artista</small>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+function DailyMixes() {
+  const { s } = useWave()
+  const favorites = s.prefs.interests.filter((g) => mixes.includes(g))
+  const genres = [
+    ...new Set([...favorites, 'Latin', 'House', 'Pop', 'Techno', 'Electronic', 'Hip-Hop/Rap', 'Rock']),
+  ].slice(0, 7)
+  const [sets, set] = useState<Record<string, Track[]>>({})
+  const [count, expand] = useState(3)
+  const key = genres.join('|')
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      for (const genre of genres.slice(0, count)) {
+        if (!alive) return
+        try {
+          const { tracks } = await api('catalog?genre=' + encodeURIComponent(genre))
+          if (alive) set((prev) => ({ ...prev, [genre]: tracks }))
+        } catch {
+          continue
+        }
+      }
+    }
+    void load()
+    return () => {
+      alive = false
+    }
+  }, [key, count])
+  return (
+    <>
+      {genres.slice(0, count).map((g) => {
+        const xs = sets[g]?.filter(
+          (t) =>
+            ready(t) &&
+            (!s.prefs.clean || t.explicit === false) &&
+            !s.prefs.blocks.includes(t.id) &&
+            !s.prefs.blocks.includes(t.artist),
+        )
+        return xs?.length ? (
+          <Rail key={g} title={mixName(g)} xs={xs} href={'#mix/' + encodeURIComponent(g)} />
+        ) : null
+      })}
+      {count < genres.length && (
+        <button className="btn moreMix" onClick={() => expand(genres.length)}>
+          Mostrar más géneros
+        </button>
+      )}
+    </>
+  )
+}
+function GenrePage({ genre }: { genre: string }) {
+  const { p, edit } = useWave()
+  const [tracks, set] = useState<Track[]>([]),
+    [busy, wait] = useState(true),
+    [error, fail] = useState(''),
+    [page, turn] = useState(0),
+    [more, offer] = useState(true)
+  useEffect(() => {
+    let alive = true
+    wait(true)
+    fail('')
+    api('catalog?genre=' + encodeURIComponent(genre) + '&offset=' + 24 * page)
+      .then((x) => {
+        if (!alive) return
+        const next = unique([...tracks, ...x.tracks])
+        offer(next.length > tracks.length && x.tracks.length === 24)
+        set(next)
+      })
+      .catch((e) => {
+        if (alive) fail(e.message)
+      })
+      .finally(() => {
+        if (alive) wait(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [genre, page])
+  const first = tracks.find(ready)
+  return (
+    <>
+      <div className="mixCover">
+        <Art t={first} />
+        <div>
+          <small>MIX · AUDIUS</small>
+          <h1>{mixName(genre)}</h1>
+          <p>{tracks.length} pistas</p>
+        </div>
+      </div>
+      {first && (
+        <div className="actions">
+          <button className="btn accent" onClick={() => p.start(first, tracks)}>
+            <Play size={16} /> Reproducir
+          </button>
+          <button
+            className="btn"
+            onClick={() =>
+              edit(
+                undefined,
+                tracks.map((t) => t.id),
+              )
+            }
+          >
+            Crear playlist
+          </button>
+        </div>
+      )}
+      {tracks.length > 0 && <Rows tracks={tracks} />}
+      {busy ? (
+        <Loading />
+      ) : error ? (
+        <Empty text={error} />
+      ) : more ? (
+        <button className="btn" onClick={() => turn(page + 1)}>
+          Cargar más canciones
+        </button>
+      ) : !tracks.length ? (
+        <Empty text="No hay pistas disponibles para este género." />
+      ) : null}
+    </>
   )
 }

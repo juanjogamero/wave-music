@@ -48,3 +48,6 @@ Para obtener una copia con historial, ejecuta `git clone https://github.com/juan
 
 ## Abrir la revisión personal
 Consulta el apartado de edición personal en [DEPLOYMENT.md](DEPLOYMENT.md). El proyecto incluye las dos modalidades, personal en navegador y multiusuario con servidor.
+
+## Descubrimiento en la web
+En Explorar, selecciona un género para abrir su mix o entra en Música abierta. Al buscar un artista, Audius ofrece pistas y Comercial muestra enlaces de Apple Music. Archivo busca lanzamientos de Netlabels con licencia CC BY 4.0 declarada. Los interruptores de Configuración se aplican al momento en este dispositivo. El perfil y los modos se confirman con Guardar preferencias.

@@ -1,3 +1,4 @@
+import { archive, commercial, releases, openRelease } from './catalog.ts'
 import { createAudius, resolve } from './audius.ts'
 import { defaults, type Track, type List } from './model.ts'
 import type { Data } from './context.ts'
@@ -52,14 +53,32 @@ export async function local(path: string, d?: any): Promise<any> {
   }
   if (op === 'state' || op === 'export') return s
   if (op === 'studio' && s.prefs.studio) return { authorized: true }
+  if (op === 'commercial') return commercial(params.get('q') || '', Number(params.get('page')) * 20)
+  if (op === 'releases') return releases(params.get('q') || '', Number(params.get('page')))
+  if (op === 'archive') return remember({ tracks: await openRelease(id) })
   if (op === 'catalog') {
+    const genre = params.get('genre')
+    if (genre)
+      return remember({ tracks: await audius.trending(Number(params.get('offset')) || 0, genre) })
     const set = params.get('set'),
       artist = params.get('artist'),
       q = params.get('q'),
       offset = Number(params.get('offset')) || 0
     if (set) return remember(await getSet(set))
     if (artist) return remember({ tracks: await audius.recent(artist) })
-    if (q) return remember(await fullSearch(q, offset))
+    if (q) {
+      const [summary, more] = await Promise.allSettled([fullSearch(q, offset), audius.search(q, offset)])
+      if (summary.status === 'rejected' && more.status === 'rejected')
+        throw Error('Audius no responde. Prueba otra fuente.')
+      const r = summary.status === 'fulfilled' ? summary.value : { tracks: [], artists: [], sets: [] }
+      const byId = new Map(
+        [...r.tracks, ...(more.status === 'fulfilled' ? more.value : [])].map((t) => [t.id, t]),
+      )
+      return remember({
+        ...r,
+        tracks: [...byId.values()].sort((a, b) => Number(b.free) - Number(a.free)),
+      })
+    }
     return remember({ tracks: await audius.trending(offset) })
   }
   if (op === 'radar') {
@@ -77,7 +96,7 @@ export async function local(path: string, d?: any): Promise<any> {
       ? { errors }
       : remember({ tracks: rows.sort((a, b) => b.date.localeCompare(a.date)) }).tracks
   }
-  if (op === 'stream') return resolve(retain(id), s.tracks, [audius])
+  if (op === 'stream') return resolve(retain(id), s.tracks, [audius, archive])
   if (op === 'versions') return s.versions[id] || []
   if (op === 'stats') {
     const days = Number(params.get('days')),

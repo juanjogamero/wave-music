@@ -21,10 +21,13 @@ import {
   ArrowDown,
 } from 'lucide-react'
 import type { Track, State } from './model.ts'
-import { ready } from './discover.ts'
+import { useDevice } from './device.ts'
+import { ready, recommend } from './discover.ts'
 import { api, time } from './client.ts'
 import { Art, Icon, Empty } from './ui.tsx'
-export function useEngine(state: State, alert: (x: string) => void, refresh: () => void) {
+export function useEngine(state: State, alert: (x: string) => void, refresh: () => void, hot: Track[]) {
+  const device = useDevice()
+  const allowed = (t: Track) => ready(t) && (device.explicit || !t.explicit)
   const [audio] = useState(() => new Audio())
   const [queue, setQueue] = useState<Track[]>([]),
     [index, setIndex] = useState(-1),
@@ -75,8 +78,17 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     if (pref.private) session.current.private = true
   }, [pref.private])
   useEffect(() => {
-    setVolume(pref.modes[pref.mode].volume)
-  }, [pref.mode])
+    const stored = localStorage.getItem('wave.volume')
+    setVolume(
+      device.keepVolume && stored !== null
+        ? Math.min(1, Math.max(0, Number(stored) || 0))
+        : pref.modes[pref.mode].volume,
+    )
+  }, [pref.mode, pref.modes[pref.mode].volume, device.keepVolume])
+  useEffect(() => {
+    if (!device.explicit && current?.explicit) stop()
+  }, [device.explicit, current])
+
   useEffect(() => {
     audio.volume = volume * (current ? (pref.volumes[current.id] ?? 1) : 1)
   }, [current, volume, pref.volumes])
@@ -94,16 +106,20 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     clearTimeout(heartbeat.current)
   }
   async function start(t: Track, list: Track[] = [t], at?: number) {
+    if (!device.explicit && t.explicit) {
+      alert('Contenido explícito desactivado en Configuración')
+      return
+    }
     if (!ready(t)) {
       alert('No hay audio habilitado para esta grabación')
       return
     }
     stop()
     const gen = generation.current
-    const valid = list.filter(ready)
+    const valid = list.filter(allowed)
     setQueue(valid)
     setIndex(
-      at ??
+      (at !== undefined && valid[at]?.id === t.id ? at : undefined) ??
         Math.max(
           0,
           valid.findIndex((x) => x.id === t.id),
@@ -168,17 +184,35 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
   }
   function step(delta: number, auto = false) {
     if (!current) return
+    if (delta < 0 && device.jumpBack && audio.currentTime > 3) {
+      seek(0)
+      return
+    }
     let n = index + delta
     if (auto && repeat === 2) n = index
     else if (shuffle && delta === 1 && queue.length > 1)
       n = (index + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length
     if (n >= queue.length && auto && !repeat) {
+      if (device.autoplay) {
+        const next = recommend(hot, state).filter((t) => allowed(t) && !queue.some((q) => q.id === t.id))
+        if (next.length) {
+          void start(next[0], [...queue, ...next], queue.length)
+          return
+        }
+      }
       record()
       setPlaying(false)
       return
     }
     n = (n + queue.length) % queue.length
-    void start(queue[n], queue, n)
+    for (let i = 0; i < queue.length; i++) {
+      if (allowed(queue[n])) {
+        void start(queue[n], queue, n)
+        return
+      }
+      n = (n + delta + queue.length) % queue.length
+    }
+    alert('No hay pistas permitidas en la cola')
   }
   function toggle() {
     if (!current) return
@@ -196,8 +230,8 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
       setProgress(last.current)
     }
   }
-  const refs = useRef({ record, step, toggle, seek })
-  refs.current = { record, step, toggle, seek }
+  const refs = useRef({ record, step, toggle, seek, shortcuts: device.shortcuts })
+  refs.current = { record, step, toggle, seek, shortcuts: device.shortcuts }
   useEffect(() => {
     audio.onplaying = () => {
       clearTimeout(heartbeat.current)
@@ -228,6 +262,7 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
         e.metaKey
       )
         return
+      if (!refs.current.shortcuts) return
       if (e.code === 'Space') {
         e.preventDefault()
         refs.current.toggle()
@@ -278,7 +313,7 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     return () => clearTimeout(id)
   }, [deadline, audio])
   function add(t: Track) {
-    if (!ready(t)) return
+    if (!allowed(t)) return
     setQueue((q) => [...q, t])
     alert('Añadida a la cola')
   }
@@ -314,7 +349,10 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     setPanel,
     setRepeat,
     setShuffle,
-    setVolume,
+    setVolume: (v: number) => {
+      if (device.keepVolume) localStorage.setItem('wave.volume', String(v))
+      setVolume(v)
+    },
     remove: (n: number) => {
       if (n > index) setQueue((q) => q.filter((_, i) => i !== n))
     },
