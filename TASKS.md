@@ -61,3 +61,9 @@ Corte 0.1.0, 14 de diciembre de 2026. **Probado** significa evidencia del criter
 
 - [x] Unificar resultados de audio en Pages y retirar pestañas por proveedor y reproductor de vídeo.
 - [ ] CAT-03 sigue bloqueada. Validar fuentes autorizadas con repertorio comercial sin publicidad ni suscripción. Los objetivos anteriores de reproducción de vídeos quedan fuera del alcance vigente.
+
+## Regresión de búsqueda · 14 de diciembre de 2026
+
+- [x] Proponer corrección de coincidencias, perfiles y visibilidad de fichas de catálogo en una rama de revisión.
+- [ ] Ejecutar pruebas de regresión y compilaciones personal/multiusuario; comprobar las búsquedas de JC Reyes, Yan Block y Estopa en la edición desplegada.
+- [ ] CAT-03: medir disponibilidad y reproducción íntegra de grabaciones comerciales exactas; no computar fichas externas como audio ni certificar cobertura sin evidencia.
