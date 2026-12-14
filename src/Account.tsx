@@ -1,5 +1,5 @@
 import { Options } from './Options.tsx'
-import { updateDevice, standard } from './device.ts'
+import { updateDevice, standard, useDevice } from './device.ts'
 import { personal } from './client.ts'
 import { useEffect, useState } from 'react'
 import { api, forget, go, saveFile, unique } from './client.ts'
@@ -7,6 +7,23 @@ import { useWave } from './context.ts'
 import { Empty, Loading } from './ui.tsx'
 import { Rows } from './Music.tsx'
 import { modules } from './model.ts'
+function AudioSettings() {
+  const d = useDevice()
+  return <section className="stack">
+    <h2>Audio y consumo de datos</h2>
+    <label className="check"><input type="checkbox" checked={d.dataSaver} onChange={e=>updateDevice({...d,dataSaver:e.target.checked})}/> Ahorro de datos</label>
+    <p className="subtle">Usa portadas pequeñas cuando estén disponibles y evita iniciar recomendaciones automáticamente al terminar la cola. No cambia la tasa de bits del audio.</p>
+    <label>Calidad de audio
+      <select aria-label="Calidad de audio" value="source" disabled>
+        <option value="source">Calidad de origen (disponible)</option>
+        <option disabled value="96">Baja · 96 kbps</option>
+        <option disabled value="160">Normal · 160 kbps</option>
+        <option disabled value="320">Alta · 320 kbps</option>
+      </select>
+    </label>
+    <p className="subtle">La fuente actual no ofrece una selección de tasa de bits verificada. Las otras calidades se habilitarán cuando exista un proveedor compatible.</p>
+  </section>
+}
 function Stats() {
   const { s } = useWave()
   const [previous, compare] = useState(0),
@@ -336,6 +353,7 @@ export default function Account({ tab }: { tab: string }) {
         {s.me.role === 'admin' && <a href="#admin">Administración</a>}
         {s.me.role === 'dj' && c.studio && <a href="#studio">Studio</a>}
       </div>
+      <AudioSettings />
       <Options />
       <form onSubmit={save} key={s.rev} className="stack">
         <h2>Perfil musical</h2>
