@@ -16,14 +16,18 @@ jobs:
       - run: npm ci && npm test
       - run: BASE_PATH=/wave-music/ npm run build -- --mode personal && node scripts/check-pages.ts
       - run: npx playwright install --with-deps chromium && node scripts/check-personal.ts
-      - name: Guardar revision compilada sin publicar
+      - name: Preparar actualizacion de Pages sin tocar familia
         run: |
-          touch dist/.nojekyll
+          git fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist
-          tree=$(git write-tree --prefix=dist/ 2>/dev/null || true)
-          if [ -z "$tree" ]; then tree=$(git write-tree | xargs -I{} git rev-parse {}:dist); fi
-          commit=$(printf 'Revision personal compilada\n' | git commit-tree "$tree")
-          git push origin "$commit:refs/heads/review/catalog-first-static"
-          echo "STATIC_COMMIT=$commit"
+          git worktree add --detach /tmp/wave-pages origin/gh-pages
+          cp -a dist/. /tmp/wave-pages/
+          touch /tmp/wave-pages/.nojekyll
+          printf '%s\n' '{"revision":"93572e16553bbb410a7ec9df11ca30b9a8c7476b","edition":"personal-review","catalog":"partial","audioOnly":true}' > /tmp/wave-pages/review-version.json
+          cd /tmp/wave-pages
+          git add -A
+          git diff --cached --quiet -- familia || { echo "No modificar familia"; exit 1; }
+          git commit -m "Publicar revision personal Catalog First, catalogo parcial"
+          git push origin HEAD:refs/heads/review/catalog-first-pages
+          echo "PAGES_CANDIDATE=$(git rev-parse HEAD)"
