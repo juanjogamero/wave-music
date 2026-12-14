@@ -196,10 +196,17 @@ function Root() {
     const change = () => setOnline(navigator.onLine)
     window.addEventListener('offline', change)
     window.addEventListener('online', change)
+    let checkUpdate: (() => void) | undefined
+    let cancelled = false
     if ('serviceWorker' in navigator && import.meta.env.PROD) {
       navigator.serviceWorker
-        .register(import.meta.env.BASE_URL + 'sw.js')
+        .register(import.meta.env.BASE_URL + 'sw.js', { updateViaCache: 'none' })
         .then((reg) => {
+          if (cancelled) return
+          checkUpdate = () => { if (navigator.onLine) void reg.update().catch(() => {}) }
+          window.addEventListener('focus', checkUpdate)
+          window.addEventListener('online', checkUpdate)
+          checkUpdate()
           if (reg.waiting) setUpdate(reg.waiting)
           reg.onupdatefound = () => {
             const worker = reg.installing
@@ -210,6 +217,15 @@ function Root() {
           }
         })
         .catch(() => setProblem('No se pudo preparar la instalación sin conexión'))
+    }
+    return () => {
+      cancelled = true
+      window.removeEventListener('offline', change)
+      window.removeEventListener('online', change)
+      if (checkUpdate) {
+        window.removeEventListener('focus', checkUpdate)
+        window.removeEventListener('online', checkUpdate)
+      }
     }
   }, [])
   return (
