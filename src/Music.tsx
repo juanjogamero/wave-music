@@ -702,9 +702,9 @@ export function SearchPage({ explore }: { explore: boolean }) {
                 </p>
               )}
               {natural && <p className="subtle">Reglas activas · {Object.values(r).join(' · ')}</p>}
-              {!library && ['Todo', 'Artistas'].includes(kind) && refArtists.length > 0 && (
-                <section className="referenceList">
-                  <h2>Artistas · fichas externas</h2>
+              {!library && kind === 'Artistas' && refArtists.length > 0 && (
+                <details className="referenceList">
+                  <summary>Fichas externas de artistas · {refArtists.length}</summary>
                   <p className="subtle">Identidad de catálogo; no confirma audio en WAVE.</p>
                   {refArtists.map((t) => (
                     <a className="recordLink" key={t.artistId || t.artist} href={t.artistUrl || t.url}
@@ -713,11 +713,11 @@ export function SearchPage({ explore }: { explore: boolean }) {
                       <small>{personal ? 'Apple Music' : 'MusicBrainz'} · {t.artistUrl ? 'Artista' : 'Canción de referencia'} ↗</small>
                     </a>
                   ))}
-                </section>
+                </details>
               )}
               {!library && kind === 'Álbumes' && refAlbums.length > 0 && (
-                <section className="referenceList">
-                  <h2>Álbumes · fichas externas</h2>
+                <details className="referenceList">
+                  <summary>Fichas externas de álbumes · {refAlbums.length}</summary>
                   {refAlbums.map((t) => (
                     <a className="recordLink" key={t.albumId || t.artist + t.album} href={t.albumUrl || t.url}
                       target="_blank" rel="noreferrer">
@@ -725,12 +725,12 @@ export function SearchPage({ explore }: { explore: boolean }) {
                       <small>{personal ? 'Apple Music' : 'MusicBrainz'} · {t.albumUrl ? 'Álbum' : 'Canción de referencia'} ↗</small>
                     </a>
                   ))}
-                </section>
+                </details>
               )}
               {!library && ['Artistas', 'Álbumes'].includes(kind) && refStatus && (
                 <p className="subtle" role="status">{refStatus}</p>
               )}
-              {kind === 'Artistas' && matchingProfiles.length > 0 && (
+              {['Todo', 'Artistas'].includes(kind) && matchingProfiles.length > 0 && (
                 <>
                 <h2>Perfiles de artistas</h2>
                 <div className="gallery">

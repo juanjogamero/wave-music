@@ -36,7 +36,7 @@ try {
   const a = server.address()
   if (!a || typeof a === 'string') throw Error()
   const url = 'http://127.0.0.1:' + a.port + '/wave-music/'
-  for (const width of [390, 768, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, serviceWorkers: 'block' })
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
@@ -135,8 +135,33 @@ try {
     await expect(page.getByText('Solo ficha QA')).toBeVisible({ timeout: 15000 })
     await page.getByRole('button', { name: 'Ocultar fichas externas' }).click()
     await expect(page.getByText('Solo ficha QA')).toHaveCount(0)
-    await page.goto(url + '#search/Yan%20Block')
+    await page.goto(url + '#search/yanblock')
     await expect(page.getByRole('button', { name: /Abrir reproductor de YEYE/ })).toBeVisible()
+    const embedded=page.locator('.embeddedSong')
+    await expect(embedded).toHaveCount(7)
+    await expect(page.getByText('Artistas · fichas externas', {exact:true})).toHaveCount(0)
+    // Measure the actual row geometry: visibility alone missed the original vertical-text bug.
+    const metrics=await embedded.evaluateAll(rows=>rows.map(row=>{
+      const r=row.getBoundingClientRect(), parent=row.parentElement!.getBoundingClientRect()
+      const info=row.querySelector('.embeddedInfo')!.getBoundingClientRect()
+      const title=row.querySelector('.embeddedInfo b')!, artist=row.querySelector('.embeddedInfo small')!
+      const time=row.querySelector('.embeddedDuration')!.getBoundingClientRect()
+      const play=row.querySelector('.embeddedPlay')!.getBoundingClientRect()
+      return {row:r.width,parent:parent.width,height:r.height,info:info.width,
+        titleHeight:title.getBoundingClientRect().height,artistHeight:artist.getBoundingClientRect().height,
+        titleWhite:getComputedStyle(title).whiteSpace,artistWhite:getComputedStyle(artist).whiteSpace,
+        ordered:info.right<=time.left+1&&time.right<=play.left+1&&play.right<=r.right+1}
+    }))
+    for (const m of metrics) {
+      expect(m.row).toBeGreaterThanOrEqual(m.parent-2)
+      expect(m.height).toBeLessThan(80)
+      expect(m.info).toBeGreaterThan(70)
+      expect(m.titleHeight).toBeLessThan(25)
+      expect(m.artistHeight).toBeLessThan(23)
+      expect(m.titleWhite).toBe('nowrap')
+      expect(m.artistWhite).toBe('nowrap')
+      expect(m.ordered).toBe(true)
+    }
     await expect(page.locator('iframe')).toHaveCount(0)
     await expect(rows).toHaveCount(0)
     await expect
