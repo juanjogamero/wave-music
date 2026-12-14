@@ -10,3 +10,9 @@ it('prioriza publicaciones musicales y oculta remixes, anuncios de novedades y d
 it('no presenta como ficha musical un enlace que no existe en el índice', () => {
   expect(musicCandidates([base], 'https://youtu.be/IsaBrMthhLI')).toEqual([])
 })
+
+it('incluye canciones antiguas con título simple cuando la API confirma categoría musical', () => {
+  const song = { ...base, title: 'Coronamos', date: '2018-01-01', music: true }
+  expect(musicCandidates([song], 'JC Reyes')).toEqual([song])
+  expect(musicCandidates([{ ...song, music: false }], 'JC Reyes')).toEqual([])
+})
