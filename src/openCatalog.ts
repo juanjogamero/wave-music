@@ -48,14 +48,18 @@ export const pageSize = 20
 export async function searchOpen(q:string,kind:Kind,offset:number,signal:AbortSignal) {
   // Escape Lucene operators: plain user text, not an arbitrary query expression.
   const escaped=q.trim().slice(0,120).replace(/[+\-!(){}\[\]^"~*?:\\/]|&&|\|\|/g, m=>'\\'+m)
-  const data=await mb(kind,{query:escaped,limit:String(pageSize),offset:String(offset)},signal)
+  const field=kind==='recording'?'recording':kind==='release-group'?'releasegroup':'artist'
+  const words=escaped.split(/\s+/).slice(0,12)
+  const expression=kind==='artist' ? words.map(w=>'(artist:"'+w+'" OR alias:"'+w+'")').join(' AND ') :
+    '('+words.map(w=>'('+field+':"'+w+'" OR artist:"'+w+'")').join(' AND ')+') OR '+field+':"'+escaped+'"^4'
+  const data=await mb(kind,{query:expression,limit:String(pageSize),offset:String(offset)},signal)
   const raw=data[kind+'s']
   if(!Array.isArray(raw)) throw Error('Respuesta inesperada de MusicBrainz')
   return {rows:raw.map((x:any)=>mapEntry(x,kind)).filter(Boolean) as Entry[],next:offset+raw.length,more:raw.length>0&&offset+raw.length<Number(data.count)}
 }
 export async function artistReleases(id:string,offset:number,signal:AbortSignal) {
   if(!validId(id)) throw Error('Artista inválido')
-  const data=await mb('release-group',{artist:id,inc:'artist-credits',limit:String(pageSize),offset:String(offset)},signal)
+  const data=await mb('release-group',{artist:id,inc:'artist-credits','release-group-status':'website-default',limit:String(pageSize),offset:String(offset)},signal)
   const raw=data['release-groups']
   if(!Array.isArray(raw)) throw Error('Respuesta inesperada')
   return {rows:raw.map((x:any)=>mapEntry(x,'release-group')).filter(Boolean) as Entry[],next:offset+raw.length,more:raw.length>0&&offset+raw.length<Number(data['release-group-count'])}
