@@ -3,6 +3,8 @@ import { Play, Search, X, ExternalLink } from 'lucide-react'
 import { loadIndex, selectVideos, variant, videoId, isVideo, type Video } from './youtube.ts'
 import { useWave } from './context.ts'
 import { api, personal } from './client.ts'
+import { norm } from './identity.ts'
+import channels from '../scripts/channels.json'
 import { Loading, Empty } from './ui.tsx'
 
 // Channel publications are candidates, not verified recordings or album artwork.
@@ -13,12 +15,13 @@ export function musicCandidates(items: Video[], query: string, versions = false)
     if (!v.channelId || seen.has(v.id)) return false
     if (!versions && variant(v)) return false
     if (/\b(teaser|trailer|entrevista|behind the scenes|making of|vlog|shorts|ya disponible)\b/i.test(v.title)) return false
-    if (!/\s[-–—]\s|\b(official audio|audio oficial|video oficial|official video|visualizer|lyric video)\b/i.test(v.title)) return false
+    if (!v.music && !/\s[-–—]\s|\b(official audio|audio oficial|video oficial|official video|visualizer|lyric video)\b/i.test(v.title)) return false
     seen.add(v.id)
     return true
   })
 }
 
+let sessionApiKey = ''
 export function CatalogReview({ view = 'search' }: { view?: string }) {
   const { query, search, s } = useWave()
   const [rows, setRows] = useState<Video[]>([])
@@ -27,16 +30,23 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
   const [retry, setRetry] = useState(0)
   const [versions, setVersions] = useState(false)
   const [limit, setLimit] = useState(24)
-  const [key, setKey] = useState('')
+  const [key, setKey] = useState(sessionApiKey)
   const [liveRows, setLiveRows] = useState<Video[]>([])
   const [liveStatus, setLiveStatus] = useState('')
   const [liveBusy, setLiveBusy] = useState(false)
   const [liveQuery, setLiveQuery] = useState('')
   const [nextToken, setNextToken] = useState('')
+  const [historyToken, setHistoryToken] = useState('')
+  const [historyPlaylist, setHistoryPlaylist] = useState('')
+  const [historyQuery, setHistoryQuery] = useState('')
+  const [historyRows, setHistoryRows] = useState<Video[]>([])
+  const [historyStatus, setHistoryStatus] = useState('')
+  const [historyBusy, setHistoryBusy] = useState(false)
   const [selected, setSelected] = useState<Video>()
   const home = view === 'home', explore = view === 'explore', radar = view === 'radar'
   const searching = !home && !explore && !radar
   const q = searching ? query.trim() : ''
+  const knownChannel = Object.entries(channels).find(([name]) => norm(name) === norm(q))
   const [tab, setTab] = useState('Todo')
   const [spot, setSpot] = useState(0)
   const playerRef = useRef<HTMLElement>(null)
@@ -66,6 +76,32 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
       setLiveStatus('No se pudo consultar la API de YouTube. Comprueba la clave, las restricciones o la cuota.')
     } finally { setLiveBusy(false) }
   }
+  async function searchHistory(more = false) {
+    if (!personal || !knownChannel || !key.trim() || historyBusy) return
+    const [artist, channelId] = knownChannel
+    const get = async (endpoint: string, params: Record<string, string>) => {
+      const response = await fetch('https://www.googleapis.com/youtube/v3/' + endpoint + '?' + new URLSearchParams({ ...params, key: key.trim() }), { credentials: 'omit', signal: AbortSignal.timeout(15000) })
+      if (!response.ok) throw Error('YouTube API: ' + response.status)
+      return response.json()
+    }
+    setHistoryBusy(true)
+    setHistoryQuery(q)
+    setHistoryStatus('')
+    if (!more) { setHistoryRows([]); setHistoryToken(''); setHistoryPlaylist('') }
+    try {
+      const playlist = more && historyQuery === q ? historyPlaylist : (await get('channels', {part: 'contentDetails', id: channelId})).items?.[0]?.contentDetails?.relatedPlaylists?.uploads
+      if (!playlist) throw Error('Canal sin lista de publicaciones')
+      const page = await get('playlistItems', {part: 'contentDetails', playlistId: playlist, maxResults: '50', ...(more && historyToken ? {pageToken: historyToken} : {})})
+      const ids = [...new Set<string>((page.items || []).map((x: any) => x.contentDetails?.videoId).filter(isVideo))]
+      const data = ids.length ? await get('videos', {part: 'snippet,status', id: ids.join(',')}) : {items: []}
+      const found: Video[] = (data.items || []).filter((x: any) => isVideo(x.id) && x.snippet?.channelId === channelId && x.snippet.categoryId === '10' && x.status?.privacyStatus === 'public').map((x: any) => ({id: x.id, title: x.snippet.title, artist, channel: x.snippet.channelTitle, channelId, date: x.snippet.publishedAt.slice(0,10), music: true, embeddable: x.status.embeddable === true}))
+      setHistoryRows(prev => more ? [...new Map([...prev, ...found].map(v => [v.id,v])).values()] : found)
+      setHistoryPlaylist(playlist)
+      setHistoryToken(typeof page.nextPageToken === 'string' ? page.nextPageToken : '')
+      setHistoryStatus(page.nextPageToken ? 'Histórico parcial del canal. Puedes cargar publicaciones más antiguas.' : 'Se ha llegado al final de las publicaciones accesibles del canal; no equivale a toda su discografía.')
+    } catch { setHistoryStatus('No se pudo consultar el histórico. Revisa la clave, permisos y cuota.') }
+    finally { setHistoryBusy(false) }
+  }
   useEffect(() => {
     let active = true
     setLoading(true)
@@ -82,11 +118,14 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
   useEffect(() => { setLimit(24); setSelected(undefined) }, [q])
   useEffect(() => { setLimit(24) }, [versions])
   const indexed = musicCandidates(rows, q, versions)
-  const matches = [...new Map([...(liveQuery === q ? liveRows.filter(v => versions || !variant(v)) : []), ...indexed].map(v => [v.id, v])).values()]
+  const matches = [...new Map([...indexed, ...(liveQuery === q ? liveRows.filter(v => versions || !variant(v)) : []), ...(historyQuery === q ? musicCandidates(historyRows, q, versions) : [])].map(v => [v.id, v])).values()]
   const artists = [...new Set(musicCandidates(rows, '').map(v => v.artist))].sort((a, b) => a.localeCompare(b))
   const direct = videoId(q)
   const thumbnail = (v: Video) => 'https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg'
-  const play = (v: Video) => setSelected(v)
+  const play = (v: Video) => {
+    if (v.embeddable === false) { window.open('https://music.youtube.com/watch?v=' + v.id, '_blank', 'noopener,noreferrer'); return }
+    setSelected(v)
+  }
   const artistCards = [...new Map((q ? matches : musicCandidates(rows, '')).map(v => [v.artist, v])).values()]
   const heroPool = matches.slice(0, 5)
   const hero = heroPool[spot % Math.max(1, heroPool.length)]
@@ -134,6 +173,8 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
       {home && <div className="chips"><button className="picked" onClick={() => setVersions(false)}>Todo</button><button onClick={() => search('')}>Música</button><button className={versions ? 'picked' : ''} onClick={() => setVersions(!versions)}>Remixes</button></div>}
       {selected && isVideo(selected.id) && <section ref={playerRef} className="waveCatalogPlayer stack" aria-label="Reproductor de YouTube"><div className="line"><div><h3>{selected.title}</h3><small>{selected.artist} · YouTube</small></div><button className="icon" aria-label="Cerrar reproductor" onClick={() => setSelected(undefined)}><X /></button></div><iframe title={'Reproductor oficial de ' + selected.title} src={'https://www.youtube-nocookie.com/embed/' + selected.id} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /><a className="btn" href={'https://music.youtube.com/watch?v=' + selected.id} target="_blank" rel="noreferrer">Abrir en YouTube Music <ExternalLink size={15}/></a></section>}
       {liveQuery === q && liveStatus && <p role="status">{liveStatus}</p>}
+      {historyQuery === q && historyStatus && <p role="status">{historyStatus}</p>}
+      {searching && q && <div className="actions">{personal && knownChannel && !!key.trim() && <button className="btn" disabled={historyBusy} onClick={() => void searchHistory()}>{historyBusy ? 'Consultando histórico…' : 'Cargar histórico del artista'}</button>}<a className="btn" href={'https://music.youtube.com/search?q=' + encodeURIComponent(q)} target="_blank" rel="noreferrer">Más música en YouTube Music <ExternalLink size={15}/></a></div>}
       {direct && <a className="btn" href={'https://www.youtube.com/watch?v=' + direct} target="_blank" rel="noreferrer">Abrir enlace en YouTube</a>}
       {loading && !matches.length ? <Loading /> : error && !matches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
         {home && hero && <section className="hero waveCatalogHero">
@@ -159,11 +200,12 @@ export function CatalogReview({ view = 'search' }: { view?: string }) {
         {searching && q && (tab === 'Todo' || tab === 'Artistas') && artistRail('Artistas')}
         {searching && q && tab === 'Álbumes' && <Empty text="El índice de YouTube no proporciona discografías ni portadas de álbum verificadas." />}
         {searching && q && tab === 'Playlists' && <Empty text="No hay listas de reproducción de YouTube indexadas. Tus listas se encuentran en Biblioteca." />}
+        {personal && historyQuery === q && historyToken && <button className="btn" disabled={historyBusy || !key.trim()} onClick={() => void searchHistory(true)}>Cargar publicaciones más antiguas</button>}
         {personal && liveQuery === q && nextToken && <button className="btn" disabled={liveBusy || !key.trim()} onClick={() => void searchLive(true)}>Más resultados de YouTube API</button>}
       </>}
       <details className="waveCatalogSettings"><summary>Catálogo y conexiones</summary>
         <p>Catálogo parcial de YouTube. Las imágenes son miniaturas de publicaciones, no portadas de álbum verificadas. El reproductor oficial es visible y puede incluir anuncios o restricciones.</p>
-        {personal ? <details><summary>Conectar búsqueda global (YouTube Data API)</summary><p>Clave de tu proyecto de Google Cloud restringida a YouTube Data API v3 y al origen web autorizado. No se guarda ni se incorpora al código. Cada búsqueda consume cuota.</p><input type="password" autoComplete="off" aria-label="Clave de YouTube Data API" value={key} onChange={e => setKey(e.target.value)}/><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a></details> : <p>{s.available.youtube ? 'Fuente YouTube activada en el servidor.' : 'Fuente YouTube no activada en el servidor.'}</p>}
+        {personal ? <details><summary>Conectar búsqueda global (YouTube Data API)</summary><p>Clave de tu proyecto de Google Cloud restringida a YouTube Data API v3 y al origen web autorizado. Se mantiene únicamente en memoria hasta cerrar o recargar WAVE; no se guarda en el código. Cada búsqueda consume cuota.</p><input type="password" autoComplete="off" aria-label="Clave de YouTube Data API" value={key} onChange={e => { sessionApiKey = e.target.value; setKey(e.target.value) }}/><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a></details> : <p>{s.available.youtube ? 'Fuente YouTube activada en el servidor.' : 'Fuente YouTube no activada en el servidor.'}</p>}
         {!(q && (personal ? !!key.trim() : s.available.youtube)) && <button className="btn" disabled={!q || liveBusy || (personal ? !key.trim() : !s.available.youtube)} onClick={() => void searchLive()}>Buscar en la API de YouTube</button>}
         <p>Spotify todavía no está conectado a su API.</p>
         <div className="actions">{q && <a className="btn" href={'https://music.youtube.com/search?q=' + encodeURIComponent(q)} target="_blank" rel="noreferrer">Buscar más en YouTube Music</a>}<a className="btn" href={q ? 'https://open.spotify.com/search/' + encodeURIComponent(q) : 'https://open.spotify.com/'} target="_blank" rel="noreferrer">Abrir Spotify</a></div>
