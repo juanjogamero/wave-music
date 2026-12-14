@@ -9,8 +9,8 @@ try{
   await page.goto(url)
   const result=await page.evaluate(async()=>{
     const wait=()=>new Promise(r=>setTimeout(r,1200))
-    async function get(kind:string,query:string){
-      const endpoint='https://musicbrainz.org/ws/2/'+kind+'?'+new URLSearchParams({query,fmt:'json',limit:'5'})
+    async function get(kind:string,query:string|Record<string,string>){
+      const endpoint='https://musicbrainz.org/ws/2/'+kind+'?'+new URLSearchParams({...typeof query==='string'?{query}:query,fmt:'json',limit:'5'})
       const options={credentials:'omit' as const,referrerPolicy:'strict-origin-when-cross-origin' as const}
       let res=await fetch(endpoint,{...options,signal:AbortSignal.timeout(15000)})
       if(res.status===503||res.status===429){
@@ -32,7 +32,12 @@ try{
     await wait()
     const c=await get('release-group','releasegroup:"Random Access Memories" AND artist:"Daft Punk"')
     if(!c['release-groups']?.length)throw Error('La búsqueda de control no devolvió álbumes')
-    return {control:a.count,example:b.recordings?.map((x:any)=>({title:x.title,artist:x['artist-credit']?.map((z:any)=>z.name).join(' ')})),albums:c.count}
+    const artist=a.recordings[0]['artist-credit']?.[0]?.artist?.id
+    if(!artist)throw Error('Falta la identidad del artista de control')
+    await wait()
+    const d=await get('recording',{artist,inc:'artist-credits+releases+isrcs'})
+    if(!d.recordings?.length||!d['recording-count'])throw Error('No hay grabaciones del artista')
+    return {artistRecordings:d['recording-count'],control:a.count,example:b.recordings?.map((x:any)=>({title:x.title,artist:x['artist-credit']?.map((z:any)=>z.name).join(' ')})),albums:c.count}
   })
   console.log('Consulta real MusicBrainz desde origen WAVE:',JSON.stringify(result))
 }finally{await browser.close()}
