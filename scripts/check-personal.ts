@@ -157,6 +157,25 @@ try {
     await expect(page.getByRole('heading',{name:'Buscar',exact:true})).toBeVisible()
     expect(errors).toEqual([])
     await page.close()
+    // Fresh browser context: private gateway instead of a browser API key.
+    if(process.env.VITE_WAVE_SEARCH_URL){
+      const gatewayPage=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
+      await gatewayPage.route('https://**/*',route=>route.abort())
+      const gateway=process.env.VITE_WAVE_SEARCH_URL
+      await gatewayPage.route(u=>u.origin+u.pathname===gateway,async route=>{
+        expect(route.request().headers().authorization).toBe('Bearer qa-family-code')
+        const more=new URL(route.request().url()).searchParams.get('pageToken')==='nextQA'
+        await route.fulfill({json:{videos:[{id:more?'eeeeeeeeeee':'ddddddddddd',title:more?'Segunda página VPS QA':'Resultado VPS QA',artist:'Artista QA',channel:'Artista QA',channelId:'UCca7FqUEssNMZueJT8Jn4KA',date:'2026-01-01',music:true,embeddable:true}],nextPageToken:more?'':'nextQA'}})
+      })
+      await gatewayPage.goto(url+'#search/Artista%20QA')
+      await gatewayPage.getByLabel('Código de búsqueda global').fill('qa-family-code')
+      await gatewayPage.getByRole('button',{name:'Activar búsqueda',exact:true}).click()
+      await gatewayPage.getByRole('button',{name:'Buscar en la API de YouTube',exact:true}).click()
+      await expect(gatewayPage.getByText('Resultado VPS QA',{exact:true})).toBeVisible()
+      await gatewayPage.getByRole('button',{name:'Más resultados de YouTube API',exact:true}).click()
+      await expect(gatewayPage.getByText('Segunda página VPS QA',{exact:true})).toBeVisible()
+      await gatewayPage.close()
+    }
     console.log('Interfaz personal comprobada a ' + width + ' px')
   }
 } finally {
