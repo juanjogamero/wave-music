@@ -158,7 +158,7 @@ export function Rows({
                 <span className="sr-only">Abrir {t.title}</span>
               </button>
               <span>
-                <button onClick={() => menu(t)}>{t.title}</button>
+                <button onClick={() => (ready(t) ? (active ? p.toggle() : p.start(t, tracks)) : menu(t))}>{t.title}</button>
                 <button className="artist" onClick={() => artist(t)}>
                   {t.artist}
                   {!ready(t) && (t.status === 'unavailable' ? ' · No disponible' : ' · Solo ficha')}
