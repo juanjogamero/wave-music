@@ -1,0 +1,22 @@
+
+> wave-music@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 2742 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                       1.10 kB │ gzip:   0.51 kB
+dist/assets/analysis.worker-yg48l-De.js               1.54 kB
+dist/assets/inter-latin-wght-normal-B-_oQOMI.woff2   48.37 kB
+dist/assets/index-DFzmy9IV.css                       30.65 kB │ gzip:   8.76 kB
+dist/assets/measure-BAQ6v1bd.js                       2.91 kB │ gzip:   1.30 kB
+dist/assets/Admin-B2kAI8iV.js                         4.96 kB │ gzip:   1.93 kB
+dist/assets/Studio-C5DzZn1N.js                        6.00 kB │ gzip:   2.64 kB
+dist/assets/Account-VwX3-KV5.js                      10.88 kB │ gzip:   4.11 kB
+dist/assets/drag-measure-BJoM-vVO.js                 15.00 kB │ gzip:   5.35 kB
+dist/assets/Community-BIuAW42f.js                    33.89 kB │ gzip:  13.04 kB
+dist/assets/layout-fetched-CtT4Mxpp.js               37.22 kB │ gzip:  11.93 kB
+dist/assets/index-B7lrj-sw.js                       388.84 kB │ gzip: 129.23 kB
+✓ built in 2.88s

@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-13T23:17:42.883Z",
+  "query": "Ronnie Stelly",
+  "ref": "ZRRBr6",
+  "artist": "Ronnie Stelly",
+  "title": "ya twin (your mom edition)",
+  "duration": 114,
+  "searchHits": 20,
+  "access": "playable",
+  "browser": "158.0.8127.0",
+  "attempts": [
+    {
+      "route": 0,
+      "status": "error 4",
+      "startMs": null,
+      "seconds": 0,
+      "duration": null,
+      "stalls": 0
+    },
+    {
+      "route": 1,
+      "status": "error 4",
+      "startMs": null,
+      "seconds": 0,
+      "duration": null,
+      "stalls": 0
+    }
+  ],
+  "ads": null,
+  "territoryES": null
+}

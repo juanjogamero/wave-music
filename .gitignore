@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.data/
+.cache/
+test-results/
+playwright-report/
+*.log
+*.dump
+*.pem
+*.tsbuildinfo
+.DS_Store
+node_modules

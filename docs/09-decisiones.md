@@ -1,0 +1,23 @@
+# Registro de decisiones · 14 de diciembre de 2026
+
+El archivo maestro vigente es WAVE_Music_Documento_Maestro_V1.4.docx. Se volvió a recibir como V1.4(3).docx. Su SHA-256 es 8707861fbe663d01fcb3dcf2826ab868c6bd00087ab8698a6531e3c0e97949d7. La transcripción y el informe privado quedan fuera del repositorio público.
+
+| ID | Decisión, motivo e implicación |
+|---|---|
+| D01 | Prevalece la solicitud vigente y después la v1.4, secciones 13–16. Se descartan el prototipo con datos de ejemplo y cualquier publicación previa a la aceptación. Se conserva el resto del alcance en TASKS.md. |
+| D02 | Se respeta el objetivo final de coste 0 € y 500/500 de la sección 16. Sustituye la cobertura y presupuesto abiertos de la sección 10. Incluso lograr la muestra no demuestra catálogo universal. |
+| D03 | Audius queda como primer transporte parcial. MusicBrainz y YouTube solo informan. SoundCloud queda cerrado hasta acreditar licencias, plan y requisitos. No se contrató nada. |
+| D04 | Una URL operativa es una ruta de transporte, no una prueba de artista oficial o ausencia de anuncios. Se retuvieron las cinco coincidencias nominales y se conservaron sus registros técnicos. |
+| D05 | Inter, símbolo propio y verde menta #46E79B reemplazan el acento provisional. Se mantiene la navegación musical familiar y la densidad ajustable. |
+| D06 | Para poder ejecutar y probar hoy sin credenciales se admite PostgreSQL PGlite y autenticación local. El camino de Supabase conserva Auth y PostgreSQL. WebSocket reemplaza Realtime en esta versión de una sola instancia. Hay que validar el servicio alojado. |
+| D07 | El análisis autorizado utiliza Web Audio y un worker local en lugar de FFmpeg en el VPS. Evita subir archivos del DJ y cargar CPU del servidor. Formatos sujetos a decodificación del navegador. La estimación de BPM y clave no está calibrada para todos los estilos. |
+| D08 | La recuperación usa código de administrador y entrega privada. Evita añadir una cuenta SMTP o exponer secretos. Se exige verificar al destinatario por otro canal. |
+| D09 | Orden de fases y carpetas conforme al encargo más reciente. El código vive en Git, Drive conserva el original y un corte de continuidad. La aprobación funcional de la plataforma permanece pendiente. |
+| D10 | Los datos se sincronizan con el servidor y las pistas se sirven desde el proveedor. En local, la terminal y el equipo deben seguir encendidos. La sesión del navegador y la cola no se trasladan automáticamente a otro dispositivo. |
+| D11 | No se encontró un repositorio WAVE entre los 43 visibles de la cuenta consultada. El conector no permite crear el repositorio y la terminal no tenía sesión de GitHub. Se entrega historial en bundle en lugar de tocar otro repositorio. |
+
+## Edición personal · 14 de diciembre de 2026
+El propietario solicitó ver WAVE ya. Se separó la revisión privada del lanzamiento familiar para evitar publicar datos privados o habilitar administración sin backend. La edición personal comparte la interfaz y la validación de Audius con la edición completa. Usa otro espacio de identificadores y almacenamiento local, sin credenciales de servidor. Las decisiones sobre el catálogo comercial siguen abiertas.
+
+## Revisión para GitHub Pages
+El propietario solicitó una URL pública de revisión. Se separó el código en main del sitio estático en gh-pages. El perfil inicial es genérico y el acceso multiusuario requiere un servidor independiente.

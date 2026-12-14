@@ -1,0 +1,12 @@
+
+> wave-music@0.1.0 test
+> vitest run tests/unit tests/integration
+
+
+ RUN  v4.1.12 wave-music
+
+
+ Test Files  3 passed (3)
+      Tests  38 passed (38)
+   Start at  00:49:15
+   Duration  5.65s (transform 293ms, setup 0ms, import 566ms, tests 8.07s, environment 0ms)

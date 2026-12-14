@@ -1,0 +1,24 @@
+name: wave-music
+services:
+  wave:
+    build: .
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      DATA_DIR: /data/pg
+      BACKUP_DIR: /data/backups
+      TRUST_PROXY: "1"
+    mem_limit: 768m
+    cpus: 0.65
+    pids_limit: 96
+    init: true
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:18787:8787"]
+    volumes: ["wave-data:/data"]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+volumes:
+  wave-data:

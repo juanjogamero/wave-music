@@ -1,0 +1,24 @@
+WAVE MUSIC   ·   0.1.0   ·   USO PRIVADO
+
+1. Descomprime todo el ZIP en una carpeta de tu ordenador.
+2. Instala Node.js 24.12 o posterior, con npm.
+3. En Windows abre Iniciar-WAVE.cmd. En macOS o Linux, abre una terminal
+   en esta carpeta y ejecuta bash iniciar-wave.sh.
+4. La primera instalación requiere internet. Cuando te pida el correo, escribe
+   el que vas a usar para administrar WAVE.
+5. Copia la dirección local COMPLETA que aparece en la terminal y ábrela
+   en el navegador de ese mismo equipo. No reenvíes el enlace de alta.
+6. Crea tu cuenta con ese mismo correo y una contraseña de 10 caracteres o más.
+   Deja la terminal abierta. Para detener el servicio, usa Ctrl+C.
+7. Si la vuelves a abrir, la aplicación leerá los datos de la carpeta .data.
+   No la borres ni la subas a GitHub.
+
+En el avatar encontrarás Administración. Si quieres probar Studio, crea una
+invitación DJ para otra cuenta y ábrela en un perfil distinto del navegador.
+El modo local solo funciona en el ordenador en el que lo has iniciado.
+
+El catálogo es parcial. La integración con Audius permite escuchar algunas
+pistas. No se ha certificado el catálogo comercial solicitado. No se ha
+publicado una web para invitados ni se han contratado servicios.
+
+Consulta README.md y TESTING.md para el manual y los resultados de pruebas.

@@ -1,0 +1,41 @@
+name: Publicar interfaz aprobada
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: wave-pages
+  cancel-in-progress: false
+jobs:
+  pages:
+    if: github.ref == 'refs/heads/main' && vars.RELEASE_APPROVED == 'true' && vars.CATALOG_VALIDATED == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm test && npm run build
+      - run: npx playwright install --with-deps chromium && npm run e2e
+      - uses: actions/configure-pages@v5
+      - name: Compilar estáticos de producción
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_API_BASE: ${{ vars.WAVE_API_BASE }}
+        run: |
+          node -e "const u=new URL(process.env.VITE_API_BASE); if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.pathname!=='/api') process.exit(1)"
+          npm run build
+          node scripts/check-pages.ts
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

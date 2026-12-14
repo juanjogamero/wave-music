@@ -1,0 +1,5 @@
+*.csv -text
+*.png -text
+*.pdf -text
+*.sh text eol=lf
+*.cmd text eol=crlf

@@ -1,0 +1,17 @@
+# Registro de cambios
+
+## 0.1.0 · 14 de diciembre de 2026
+
+- Se recuperó el DOCX original tras fallar la primera transferencia. Se cotejaron 16 páginas. Se dio prioridad a las últimas decisiones de proveedor y al encargo de construir software ejecutable.
+- Se implementaron la SPA, el servidor, el esquema PostgreSQL, acceso cerrado, listas, reproducción, estadísticas, Connect, grupos, Party, Studio, panel y mecanismos de despliegue con publicación bloqueada.
+- Se investigaron las fuentes y se hicieron 500 búsquedas de referencia. Se retuvieron cinco coincidencias que no podían acreditarse. Se probó una pista independiente y quedó registrado el arranque por encima del objetivo.
+- La búsqueda directa de álbumes devolvió 404. La sustitución por la consulta conjunta y la lectura de pistas de playlist devolvió datos reales. MusicBrainz devolvió 403 en el entorno de ejecución.
+- Se corrigieron imports de web-push y de la fuente Inter. Chromium del sistema no disponía de binario y la descarga de Playwright devolvió 403. Se usó un binario Chromium 158 preparado para ejecución sin ventana. El primer transporte falló por la CA de pruebas. Se aisló la configuración de proxy en QA y se volvió a reproducir hasta el final.
+- Se corrigieron etiquetas de accesibilidad y la configuración del proveedor en la prueba aislada de 100 saltos. Se introdujeron dos sesiones simultáneas para verificar votos en tiempo real y una prueba de restauración.
+- El repositorio incluye configuración para un servidor propio, subruta de Pages y bundle Git. No se realizó publicación ni modificación de OVH. Las credenciales y los datos de prueba quedan fuera de la entrega.
+
+## 14 de diciembre de 2026 · Revisión privada
+Se comparte el cliente Audius entre el servidor y la edición personal. Esta última usa almacenamiento del navegador. La compilación normal conserva autenticación y permisos de servidor. Se añaden tres pruebas para la edición personal.
+
+## Revisión para GitHub Pages
+El propietario solicitó una URL pública de revisión. Se separó el código en main del sitio estático en gh-pages. El perfil inicial es genérico y el acceso multiusuario requiere un servidor independiente.
