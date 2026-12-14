@@ -18,7 +18,7 @@ const video=(id:string,title:string,name=topic,channelId=channel)=>({id,title,ar
 const first=video('qqqqqqqqqqq','Tema Central')
 const album=video('wwwwwwwwwww','Tema del artista')
 const second=video('eeeeeeeeeee','Canción antigua')
-const browser=await chromium.launch()
+const browser=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']})
 try{
   server.listen(0,'127.0.0.1');await once(server,'listening')
   const a=server.address();if(!a||typeof a==='string')throw Error('server')
@@ -26,14 +26,15 @@ try{
   for(const width of [390,1440]){
     const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
     const errors:string[]=[]
-    let youtubeCalls=0
+    let youtubeCalls=0, audioCalls=0
     page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(()=>sessionStorage.setItem('wave.auth','qa-session-only'))
     await page.route('https://**/*',r=>r.abort())
     await page.routeWebSocket('wss://wave-api.depofibra.es/api/live',ws=>ws.onMessage(()=>{}))
     await page.route('https://www.youtube-nocookie.com/embed/**',r=>{youtubeCalls++;return r.abort()})
     await page.route('https://audio.example.test/qa.wav',r=>{
-      const wav=Buffer.alloc(44+8000*2*3)
+      audioCalls++
+      const wav=Buffer.alloc(44+8000*2*15)
       wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8)
       wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
       wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
@@ -58,12 +59,14 @@ try{
     })
     await page.goto(url+'#search/'+encodeURIComponent('Audio QA'))
     await expect(page.getByRole('heading',{name:'Buscar',exact:true})).toBeVisible()
-    await expect(page.getByRole('button',{name:'Reproducir Audio QA',exact:true})).toBeVisible()
+    await expect(page.getByRole('button',{name:'1 Reproducir Audio QA',exact:true})).toBeVisible()
     await expect(page.getByText('Ver también fichas sin audio',{exact:true})).toHaveCount(0)
     await expect(page.locator('iframe,video')).toHaveCount(0)
     expect(youtubeCalls).toBe(0)
-    await page.getByRole('button',{name:'Reproducir Audio QA',exact:true}).click()
-    await expect(page.getByRole('contentinfo',{name:'Reproductor'})).toBeVisible()
+    await page.getByRole('button',{name:'Audio QA',exact:true}).click()
+    await expect(page.locator('footer.player')).toBeVisible()
+    await expect.poll(()=>audioCalls).toBeGreaterThan(0)
+    await expect(page.locator('footer.player').getByRole('button',{name:'Pausar',exact:true})).toBeVisible()
     await expect(page.locator('iframe,video')).toHaveCount(0)
     await page.goto(url+'#settings')
     await expect(page.getByRole('heading',{name:'Audio y consumo de datos',exact:true})).toBeVisible()
