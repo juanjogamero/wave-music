@@ -44,7 +44,7 @@ export function CatalogReview() {
         const response = await fetch('https://www.googleapis.com/youtube/v3/search?' + params, { signal: AbortSignal.timeout(15000), credentials: 'omit' })
         if (!response.ok) throw Error('YouTube API: ' + response.status)
         const data = await response.json()
-        setLiveRows((data.items || []).filter((x: any) => /^[a-zA-Z0-9_-]{11}$/.test(x.id?.videoId) && /^UC[\\w-]{22}$/.test(x.snippet?.channelId)).map((x: any) => ({ id: x.id.videoId, title: x.snippet.title, channel: x.snippet.channelTitle, artist: x.snippet.channelTitle, channelId: x.snippet.channelId, date: x.snippet.publishedAt.slice(0, 10) })))
+        setLiveRows((data.items || []).filter((x: any) => /^[a-zA-Z0-9_-]{11}$/.test(x.id?.videoId) && /^UC[\w-]{22}$/.test(x.snippet?.channelId)).map((x: any) => ({ id: x.id.videoId, title: x.snippet.title, channel: x.snippet.channelTitle, artist: x.snippet.channelTitle, channelId: x.snippet.channelId, date: x.snippet.publishedAt.slice(0, 10) })))
       } else {
         const result = await api<{ videos: Video[] }>('catalog?' + new URLSearchParams({ source: 'YouTube', q }))
         setLiveRows(result.videos)
