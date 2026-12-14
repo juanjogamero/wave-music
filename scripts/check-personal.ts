@@ -98,6 +98,7 @@ try {
       url:'https://prod-1.storage.jamendo.com/?trackid=225617&format=mp32'}
     await page.route('https://api.openverse.org/v1/audio/**', route=>{
       const u=new URL(route.request().url())
+      if(Number(u.searchParams.get('page_size'))>20)return route.fulfill({status:401,body:''})
       return route.fulfill({json:u.pathname.includes(openTrack.id)?openTrack:{
         results:(u.searchParams.get('q')||u.searchParams.get('creator')||'').includes('Libre QA')?[openTrack]:[],page:1,page_count:1}})
     })
@@ -150,6 +151,7 @@ try {
     await page.goto(url + '#search/Artista%20Libre%20QA')
     await expect(rows).toHaveCount(1)
     await expect(rows.getByText('Tema libre QA',{exact:true})).toBeVisible()
+    await expect(page.getByRole('heading',{name:'Artistas con canciones disponibles'})).toBeVisible()
     await page.locator('.rowTitle .coverBtn').click()
     await expect(page.locator('.now b')).toHaveText('Tema libre QA')
     await expect(page.locator('.primaryPlay').first()).toHaveAttribute('aria-label','Pausar')
@@ -163,7 +165,7 @@ try {
       route.fulfill({ status: 403, body: '' }),
     )
     await page.goto(url + '#search/Tema%20QA')
-    await expect(page.getByText('Algunos resultados no se han podido cargar.')).toBeVisible()
+    await expect(page.getByText('Algunos resultados no se han podido cargar. Fuentes afectadas: Archive.')).toBeVisible()
     await expect(rows).toHaveCount(1)
     expect(errors).toEqual([])
     await page.close()

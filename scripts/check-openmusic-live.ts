@@ -7,6 +7,10 @@ try {
   await page.route('https://juanjogamero.github.io/wave-music/openmusic-qa.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Open audio QA</title>'}))
   await page.goto('https://juanjogamero.github.io/wave-music/openmusic-qa.html')
   const result=await page.evaluate(async()=>{
+    const search=await fetch('https://api.openverse.org/v1/audio/?format=json&source=jamendo&category=music&license=by%2Ccc0&page_size=20&page=1&q=electronic',{signal:AbortSignal.timeout(15000)})
+    if(!search.ok)throw Error('Búsqueda anónima HTTP '+search.status)
+    const batch=await search.json()
+    if(!Array.isArray(batch.results)||!batch.results.length)throw Error('La búsqueda real no devuelve música')
     const r=await fetch('https://api.openverse.org/v1/audio/30fc05fb-b630-404c-8d63-70ee98ad77db/?format=json',{signal:AbortSignal.timeout(15000)})
     if(!r.ok)throw Error('Openverse HTTP '+r.status)
     const track=await r.json()
@@ -36,7 +40,7 @@ try {
     })
     if(Math.abs(audio.currentTime-nearEnd)>1)throw Error('No alcanza el final')
     audio.removeAttribute('src');audio.load()
-    return {duration,progress,seek:nearEnd,title:track.title,license:track.license_url}
+    return {searchCount:batch.results.length,duration,progress,seek:nearEnd,title:track.title,license:track.license_url}
   })
   console.log('Audio abierto real comprobado en navegador',JSON.stringify(result))
 } finally { await browser.close() }

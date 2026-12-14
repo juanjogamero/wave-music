@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { openTrack, jamendo } from '../../src/openmusic.ts'
+import { openTrack, jamendo, searchOpenMusic } from '../../src/openmusic.ts'
 const row={id:'30fc05fb-b630-404c-8d63-70ee98ad77db',title:'Tema original QA',creator:'Artista original QA',
   provider:'jamendo',source:'jamendo',category:'music',mature:false,duration:247000,
   license:'by',license_url:'https://creativecommons.org/licenses/by/3.0/',
@@ -16,6 +16,21 @@ describe('música abierta nativa',()=>{
       {url:row.url+'&token=abc'},{url:row.url.replace('mp32','preview')},{license:'by-nc'},
       {license_url:'https://unknown.example/license'},{mature:true},{duration:30000},{category:'podcast'}])
       expect(openTrack({...row,...bad})).toBeNull()
+  })
+  it('consulta anónimamente con máximo 20 y conserva paginación federada',async()=>{
+    const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(input)=>{
+      const u=new URL(String(input))
+      if(Number(u.searchParams.get('page_size'))>20)return new Response('',{status:401})
+      return new Response(JSON.stringify({results:[row],page:2,page_count:3}))
+    })
+    try {
+      const result=await searchOpenMusic('Artista original QA',24)
+      expect(result.tracks).toHaveLength(1)
+      expect(result.more).toBe(true)
+      const u=new URL(String(fetch.mock.calls[0][0]))
+      expect(u.searchParams.get('page_size')).toBe('20')
+      expect(u.searchParams.get('page')).toBe('2')
+    } finally {fetch.mockRestore()}
   })
   it('reconsulta la ficha al reproducir y rechaza cambios de identidad o licencia',async()=>{
     const t=openTrack(row)!.track

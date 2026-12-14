@@ -455,7 +455,10 @@ export function SearchPage({ explore }: { explore: boolean }) {
         profile(x.artists || [])
         group(x.releases || [])
         nextPage(!!x.more)
-        if(x.partial)fail('Algunos resultados no se han podido cargar.')
+        if(x.partial) {
+          const failed = (x.providers || []).filter((p: {status:string}) => p.status !== 'ok').map((p: {name:string}) => p.name)
+          fail('Algunos resultados no se han podido cargar.' + (failed.length ? ' Fuentes afectadas: ' + failed.join(', ') + '.' : ''))
+        }
       } catch {
         if(active)fail('No se ha podido completar la búsqueda.')
       } finally {
@@ -551,7 +554,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
       Number(!!b.verified) - Number(!!a.verified))
   const matchingGroups = groups.filter((t) => searchMatches(q, [t.name, t.artist]))
   const matches = s.lists.filter((l) => norm(l.name).includes(norm(q)))
-  const artists = [...new Map(tracks.map((t) => [t.artistId, t])).values()]
+  const artists = [...new Map(tracks.map((t) => [t.source + ':' + t.artistId, t])).values()]
     .filter((t) => t.artistId && nameMatches(t.artist, q))
   const albums = [...new Map(tracks.filter((t) => t.album).map((t) => [t.album, t])).values()]
   return (
@@ -762,22 +765,23 @@ export function SearchPage({ explore }: { explore: boolean }) {
                     ))}
                 </div>
               )}
-              {kind === 'Artistas' &&
+              {['Todo', 'Artistas'].includes(kind) &&
                 !matchingProfiles.length &&
-                !refArtists.length &&
-                !busy && !refStatus.startsWith('Buscando') &&
                 (artists.length ? (
+                  <section>
+                  <h2>Artistas con canciones disponibles</h2>
                   <div className="gallery">
                     {artists.map((t) => (
-                      <button key={t.artistId} onClick={() => artist(t)}>
+                      <button key={t.source + ':' + t.artistId} onClick={() => artist(t)}>
                         <Art t={t} />
                         {t.artist}
                       </button>
                     ))}
                   </div>
-                ) : (
+                  </section>
+                ) : kind === 'Artistas' && !refArtists.length && !busy && !refStatus.startsWith('Buscando') ? (
                   <Empty text="No aparecen artistas en estos resultados." />
-                ))}
+                ) : null)}
               {kind === 'Álbumes' &&
                 !matchingGroups.some((x) => x.album) &&
                 !refAlbums.length &&
@@ -837,7 +841,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                             ? 'No hay coincidencias en tu biblioteca.'
                             : versions
                               ? 'No se encontró audio para esta búsqueda.'
-                              : 'Sin audio disponible con estos filtros. Puedes incluir versiones y remixes.'
+                              : 'Sin audio disponible con estos filtros. Las referencias de catálogo no garantizan reproducción.'
                         }
                       />
                     )
@@ -889,7 +893,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                       Página anterior
                     </button>
                   )}
-                  {(more || refs.length >= 20) && (
+                  {(more || ((details || ['Artistas', 'Álbumes'].includes(kind)) && refs.length >= 20)) && (
                     <button className="btn" onClick={() => turn(page + 1)}>
                       Siguiente página
                     </button>
