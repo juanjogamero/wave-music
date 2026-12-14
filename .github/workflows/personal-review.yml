@@ -33,8 +33,10 @@ jobs:
           node -e "const x=require('./public/youtube.json'); console.log('Índice parcial:', x.items.length, 'publicaciones; fecha:', new Date(x.updated*1000).toISOString()); if(!Array.isArray(x.items)||!x.items.length) process.exit(1)"
       - name: Compilar y comprobar la edición personal
         env:
-          VITE_WAVE_SEARCH_URL: ${{ vars.WAVE_SEARCH_URL }}
+          VITE_WAVE_SEARCH_URL: ${{ vars.WAVE_SEARCH_URL || 'https://wave-api.depofibra.es/api/search' }}
         run: |
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H 'Origin: https://juanjogamero.github.io' "$VITE_WAVE_SEARCH_URL?q=adele")" = 403
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://juanjogamero.github.io' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: Authorization' "$VITE_WAVE_SEARCH_URL")" = 204
           npx playwright install --with-deps chromium
           BASE_PATH=/wave-music/ npm run build -- --mode personal
           node scripts/check-pages.ts
