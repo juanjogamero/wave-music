@@ -21,8 +21,10 @@ jobs:
           cache: npm
       - run: npm ci && npm test
       - run: python3 scripts/test_youtube_history.py
-      - name: Comprobar índice existente antes de publicar la búsqueda histórica
+      - name: Incorporar índice de artistas publicado
         run: |
+          git fetch --depth=1 origin youtube-data
+          git show FETCH_HEAD:youtube.json > public/youtube.json
           node -e "const x=require('./public/youtube.json'); console.log('Índice parcial:', x.items.length, 'publicaciones; fecha:', new Date(x.updated*1000).toISOString()); if(!Array.isArray(x.items)||!x.items.length) process.exit(1)"
       - name: Compilar y comprobar la edición personal
         run: |
@@ -48,6 +50,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git diff --cached --quiet || git commit -m 'Publicar búsqueda histórica de WAVE con catálogo parcial'
+          git diff --cached --quiet || git commit -m 'Publicar fichas individuales de artistas WAVE'
           git push origin HEAD:refs/heads/gh-pages
           echo "::notice::La rama estática se preparó; los pushes con GITHUB_TOKEN no activan por sí mismos GitHub Pages. Verificar despliegue y activar publicación desde una operación autorizada independiente."
