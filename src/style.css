@@ -2201,3 +2201,57 @@ a.recordLink:hover {
 .referenceList .recordLink > small {
   flex-shrink: 0;
 }
+
+/* Music catalog: reuse WAVE's original hero, card, rail and tab components.
+   Do not use discoverGrid: it styles genre buttons, not track cards. */
+.waveCatalog { min-width: 0; }
+.waveCatalog .waveCatalogSearch { margin-bottom: 18px; }
+.waveCatalog .waveCatalogHero { margin-bottom: 24px; }
+.waveCatalog .waveCatalogHero .heroCover { object-fit: cover; }
+.waveCatalog .waveCatalogCard { min-width: 0; }
+.waveCatalog .waveCatalogCard .art { aspect-ratio: 1; object-fit: cover; }
+.waveCatalog .waveCatalogCard .one { width: 100%; }
+.waveCatalog .waveCatalogCard .roundPlay { opacity: 1; transform: none; }
+.waveCatalog .waveCatalogCard .roundPlay svg { width: 19px; height: 19px; }
+.waveCatalog .waveCatalogArtists .waveArtistArt { display: block; width: 100%; margin-bottom: 10px; }
+.waveCatalog .waveCatalogArtists .art { border-radius: 50%; }
+.waveCatalog .waveCatalogArtists .card { text-align: left; }
+.waveCatalog .waveCatalogArtists small { color: var(--muted); font-size: 12px; }
+.waveCatalogSectionTitle { margin-top: 20px; }
+.waveCatalogSectionTitle small { color: var(--muted); white-space: nowrap; }
+.waveSongRows { display: grid; gap: 2px; margin: 8px 0 16px; }
+.waveSongRow { display: grid; grid-template-columns: 28px 48px minmax(0, 1fr) 100px 36px; align-items: center; gap: 12px; min-height: 60px; padding: 6px 8px; border-radius: 6px; min-width: 0; }
+.waveSongRow:hover, .waveSongRow:focus-within { background: var(--layer); }
+.waveSongRow .waveSongCover { width: 48px; }
+.waveSongRow .waveSongCover .art { width: 48px; height: 48px; border-radius: 4px; }
+.waveSongText { min-width: 0; }
+.waveSongText .one { font-weight: 600; width: 100%; }
+.waveSongDate { color: var(--muted); white-space: nowrap; }
+.waveRowPlay { color: var(--muted); display: grid; place-items: center; min-height: 34px; }
+.waveRowPlay svg { display: none; }
+.waveSongRow:hover .waveRowPlay svg, .waveRowPlay:focus-visible svg { display: block; }
+.waveSongRow:hover .waveRowPlay span, .waveRowPlay:focus-visible span { display: none; }
+.waveCatalogPlayer { padding: clamp(12px, 2cqw, 22px); margin: 14px 0 20px; border: 1px solid var(--line); background: var(--layer); border-radius: 10px; }
+.waveCatalogPlayer iframe { display: block; width: min(100%, 720px); min-height: 200px; aspect-ratio: 16/9; border: 0; border-radius: 8px; background: #000; }
+.waveCatalogPlayer .btn { align-self: flex-start; }
+.waveCatalogPlayer .line { flex-wrap: nowrap; }
+.waveCatalogPlayer h3 { overflow-wrap: anywhere; }
+.waveCatalogSettings { margin-top: 28px; padding: 12px 0; border-top: 1px solid var(--line); }
+.waveCatalogSettings summary { color: var(--muted); font-size: 13px; }
+.waveCatalogSettings details { margin: 12px 0; }
+.waveCatalogSettings input { margin: 8px 0; max-width: 480px; }
+.waveCatalogSettings p, .waveCatalogNote { color: var(--muted); font-size: 12px; }
+.waveMore { margin-top: 6px; }
+@container (max-width: 600px) {
+  .waveSongRow { grid-template-columns: 42px minmax(0, 1fr) 32px 32px; gap: 9px; padding: 6px 2px; min-height: 56px; }
+  .waveSongRow .waveSongCover { grid-column: 1; grid-row: 1; width: 42px; }
+  .waveSongRow .waveSongCover .art { width: 42px; height: 42px; }
+  .waveSongText { grid-column: 2; grid-row: 1; }
+  .waveSongRow .waveRowPlay { grid-column: 3; grid-row: 1; }
+  .waveSongRow .waveRowPlay svg { display: block; }
+  .waveSongRow .waveRowPlay span, .waveSongDate { display: none; }
+  .waveSongRow > .icon { grid-column: 4; grid-row: 1; }
+  .waveCatalog .waveCatalogCard .roundPlay { width: 34px; height: 34px; right: 6px; bottom: 6px; }
+  .waveCatalog .waveCatalogCard .roundPlay svg { width: 15px; height: 15px; }
+  .waveCatalogSectionTitle { flex-wrap: nowrap; }
+}
