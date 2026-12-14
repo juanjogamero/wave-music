@@ -48,7 +48,7 @@ export function CatalogReview() {
     <section>
       <h1>Catálogo musical · revisión</h1>
       <p>Publicaciones musicales candidatas de canales indexados de YouTube. No es el catálogo completo ni una validación de grabaciones originales. Las imágenes son miniaturas de YouTube, no portadas de álbum verificadas.</p>
-      <label className="mobileSearch">
+      <label className="searchbox">
         <input type="search" aria-label="Buscar en el catálogo de revisión" placeholder="Canción o artista" value={query} onChange={e => search(e.target.value)} />
       </label>
       <div className="chips">
