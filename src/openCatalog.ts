@@ -1,6 +1,6 @@
 // Public MusicBrainz metadata. Never use as a Spotify clone or imply playable audio.
 export type Kind = 'recording' | 'artist' | 'release-group'
-export type Entry = { id: string; kind: Kind; title: string; artist: string; artistId?: string; album?: string; cover?: string; date?: string; type?: string; ms?: number; isrc?: string }
+export type Entry = { id: string; kind: Kind; title: string; artist: string; artistId?: string; album?: string; cover?: string; fallbackCover?: string; date?: string; type?: string; ms?: number; isrc?: string }
 export const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
 export const cover = (id: unknown, kind: 'release'|'release-group' = 'release-group') => validId(id) ? 'https://coverartarchive.org/' + kind + '/' + id + '/front-250' : undefined
 const credits = (x: any) => Array.isArray(x?.['artist-credit']) ? x['artist-credit'].map((a: any) => (a.name || a.artist?.name || '') + (a.joinphrase || '')).join('') : ''
@@ -9,11 +9,12 @@ export function mapEntry(x: any, kind: Kind): Entry | undefined {
   const title = kind === 'artist' ? x.name : x.title
   if (typeof title !== 'string' || !title.trim()) return
   const releases = Array.isArray(x.releases) ? x.releases : []
-  const release = releases.find((a:any) => a.status === 'Official') || releases[0]
+  const release = releases.find((a:any) => a.status === 'Official' && a.country === 'ES') || releases.find((a:any) => a.status === 'Official') || releases[0]
   const artistId = x['artist-credit']?.[0]?.artist?.id
   return {id:x.id, kind, title, artist:credits(x), artistId:validId(artistId)?artistId:undefined,
     album:typeof release?.title === 'string'?release.title:undefined,
     cover:kind==='release-group'?cover(x.id):kind==='recording'?(cover(release?.['release-group']?.id)||cover(release?.id,'release')):undefined,
+    fallbackCover:kind==='recording'?cover(release?.id,'release'):undefined,
     date:x['first-release-date'] || undefined, type:kind==='release-group'?x['primary-type']:x.disambiguation,
     ms:typeof x.length==='number' ? x.length : undefined, isrc:typeof x.isrcs?.[0]==='string'?x.isrcs[0]:undefined}
 }
@@ -59,10 +60,17 @@ export async function searchOpen(q:string,kind:Kind,offset:number,signal:AbortSi
 }
 export async function artistReleases(id:string,offset:number,signal:AbortSignal) {
   if(!validId(id)) throw Error('Artista inválido')
-  const data=await mb('release-group',{artist:id,inc:'artist-credits','release-group-status':'website-default',limit:String(pageSize),offset:String(offset)},signal)
+  const data=await mb('release-group',{artist:id,inc:'artist-credits',limit:String(pageSize),offset:String(offset)},signal)
   const raw=data['release-groups']
   if(!Array.isArray(raw)) throw Error('Respuesta inesperada')
   return {rows:raw.map((x:any)=>mapEntry(x,'release-group')).filter(Boolean) as Entry[],next:offset+raw.length,more:raw.length>0&&offset+raw.length<Number(data['release-group-count'])}
+}
+export async function artistRecordings(id:string,offset:number,signal:AbortSignal) {
+  if(!validId(id)) throw Error('Artista inválido')
+  const data=await mb('recording',{artist:id,inc:'artist-credits+releases+isrcs',limit:String(pageSize),offset:String(offset)},signal)
+  const raw=data.recordings
+  if(!Array.isArray(raw)) throw Error('Respuesta inesperada')
+  return {rows:raw.map((x:any)=>mapEntry(x,'recording')).filter(Boolean) as Entry[],next:offset+raw.length,more:raw.length>0&&offset+raw.length<Number(data['recording-count'])}
 }
 export async function albumTracks(id:string,signal:AbortSignal) {
   if(!validId(id)) throw Error('Álbum inválido')
@@ -71,6 +79,6 @@ export async function albumTracks(id:string,signal:AbortSignal) {
   const edition=editions.find((x:any)=>x.country==='ES') || editions[0]
   if(!validId(edition?.id)) return {rows:[] as Entry[],edition:''}
   const detail=await mb('release/'+edition.id,{inc:'recordings+artist-credits'},signal)
-  const rows=(detail.media||[]).flatMap((m:any)=>(m.tracks||[]).map((t:any)=>mapEntry({...t.recording,title:t.title||t.recording?.title,length:t.length||t.recording?.length,'artist-credit':t['artist-credit']||t.recording?.['artist-credit']||detail['artist-credit'],releases:[{id:edition.id,title:detail.title}]},'recording'))).filter(Boolean) as Entry[]
+  const rows=(detail.media||[]).flatMap((m:any)=>(m.tracks||[]).map((t:any)=>mapEntry({...t.recording,title:t.title||t.recording?.title,length:t.length||t.recording?.length,'artist-credit':t['artist-credit']||t.recording?.['artist-credit']||detail['artist-credit'],releases:[{id:edition.id,title:detail.title,'release-group':{id}}]},'recording'))).filter(Boolean) as Entry[]
   return {rows,edition:edition.id}
 }
