@@ -113,7 +113,7 @@ try {
       const group={id:gid,title:'Álbum Global QA','artist-credit':credit,'primary-type':'Album','first-release-date':'2018-01-01'}
       const recording={id:tid,title:'Canción Global QA','artist-credit':credit,length:180000,releases:[{id:rid,title:group.title,'release-group':group}]}
       let json:any={}
-      if(path.endsWith('/recording'))json={count:2,recordings:[u.searchParams.get('offset')==='0'?recording:{...recording,id:tid2,title:'Segunda canción QA'}]}
+      if(path.endsWith('/recording'))json={count:2,'recording-count':2,recordings:[u.searchParams.get('offset')==='0'?recording:{...recording,id:tid2,title:'Segunda canción QA'}]}
       else if(path.endsWith('/artist'))json={count:1,artists:[{id:aid,name:'Artista Global QA'}]}
       else if(path.endsWith('/artist/'+aid))json={relations:[]}
       else if(path.endsWith('/release-group'))json={count:1,'release-group-count':1,'release-groups':[group]}
@@ -126,6 +126,7 @@ try {
     const open=page.getByRole('region',{name:'Catálogo musical abierto'})
     await expect(open.getByRole('link',{name:'Canción Global QA',exact:true})).toBeVisible({timeout:15000})
     await expect(open.getByRole('img',{name:'Portada de Canción Global QA'})).toHaveAttribute('src','https://coverartarchive.org/release-group/'+gid+'/front-250')
+    await expect(open.getByRole('link',{name:'Buscar audio',exact:true})).toHaveAttribute('href','https://music.youtube.com/search?q=Artista%20Global%20QA%20Canci%C3%B3n%20Global%20QA')
     await open.getByRole('button',{name:'Más resultados del catálogo'}).click()
     await expect(open.getByRole('link',{name:'Segunda canción QA',exact:true})).toBeVisible({timeout:15000})
     await page.getByRole('button',{name:'Artistas',exact:true}).click()
@@ -137,6 +138,8 @@ try {
     await expect(open.getByRole('link',{name:'Edición consultada'})).toHaveAttribute('href','https://musicbrainz.org/release/'+rid)
     await open.getByRole('button',{name:'Volver al catálogo'}).click()
     await expect(open.getByRole('heading',{name:'Artista Global QA',exact:true})).toBeVisible()
+    await open.getByRole('button',{name:'Todas las grabaciones',exact:true}).click()
+    await expect(open.getByRole('link',{name:'Canción Global QA',exact:true})).toBeVisible({timeout:15000})
     await page.getByRole('button',{name:'Álbumes',exact:true}).click()
     await expect(open.getByRole('button',{name:'Álbum Global QA',exact:true})).toBeVisible({timeout:15000})
     await expect.poll(() => page.locator('.content').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThan(3)
