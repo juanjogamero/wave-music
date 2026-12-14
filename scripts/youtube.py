@@ -13,12 +13,14 @@ import xml.etree.ElementTree as ET
 channels = json.loads(Path("scripts/channels.json").read_text())
 key = os.getenv("YOUTUBE_KEY")
 fixture = os.getenv("FEED_DIR")
+# A bounded run avoids exhausting the project quota. Explicitly report truncation.
+max_pages = max(1, min(100, int(os.getenv("YOUTUBE_HISTORY_PAGES", "20"))))
 
 
 def get(endpoint, **params):
     url = "https://www.googleapis.com/youtube/v3/" + endpoint + "?" + urlencode(params)
     with urlopen(Request(url, headers={"X-Goog-Api-Key": key}), timeout=18) as res:
-        return json.load(res)["items"]
+        return json.load(res)
 
 
 def recent(channel):
@@ -33,14 +35,30 @@ def recent(channel):
 
 
 def extended(channel):
-    info = get("channels", part="contentDetails", id=channel)
+    info = get("channels", part="contentDetails", id=channel)["items"]
     uploads = info[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-    items = get("playlistItems", part="contentDetails", playlistId=uploads, maxResults=50)
-    ids = ",".join(i["contentDetails"]["videoId"] for i in items)
-    videos = get("videos", part="snippet,status", id=ids)
-    return [(v["id"],v["snippet"]["title"],v["snippet"]["publishedAt"],v["snippet"]["channelTitle"])
-            for v in videos if v["status"].get("embeddable") and v["snippet"]["channelId"] == channel
-            and v["status"]["privacyStatus"] == "public" and v["snippet"]["categoryId"] == "10"]
+    token = ""
+    seen = set()
+    rows = []
+    for _ in range(max_pages):
+        params = dict(part="contentDetails", playlistId=uploads, maxResults=50)
+        if token:
+            params["pageToken"] = token
+        page = get("playlistItems", **params)
+        ids = list(dict.fromkeys(i["contentDetails"]["videoId"] for i in page["items"]
+                                 if i.get("contentDetails", {}).get("videoId")))
+        if ids:
+            videos = get("videos", part="snippet,status", id=",".join(ids))["items"]
+            rows.extend((v["id"],v["snippet"]["title"],v["snippet"]["publishedAt"],v["snippet"]["channelTitle"])
+                        for v in videos if v["snippet"]["channelId"] == channel
+                        and v["status"]["privacyStatus"] == "public" and v["snippet"]["categoryId"] == "10")
+        token = page.get("nextPageToken", "")
+        if not token:
+            return rows, True
+        if token in seen:
+            raise ValueError("Token de paginación repetido")
+        seen.add(token)
+    return rows, False
 
 
 def read(pair):
@@ -48,25 +66,47 @@ def read(pair):
     if not re.fullmatch(r"UC[\w-]{22}", channel):
         raise ValueError(artist)
     rows = []
-    if key:
+    mode = "recent"
+    complete = False
+    if key and not fixture:
         try:
-            rows = extended(channel)
+            rows, complete = extended(channel)
+            mode = "api"
         except Exception as exc:
             print("Data API", artist, type(exc).__name__, file=sys.stderr)
-    if not rows:
+            # Do not silently downgrade an existing historical index to the latest feed.
+            return [], {"artist": artist, "mode": "failed", "complete": False}
+    else:
         try:
             rows = recent(channel)
         except Exception as exc:
             print("Atom", artist, type(exc).__name__, file=sys.stderr)
-    return [dict(id=i, title=t, artist=artist, channel=name, channelId=channel, date=date[:10])
-            for i,t,date,name in rows if re.fullmatch(r"[a-zA-Z0-9_-]{11}",i or "") and t and name and date]
+    result = [dict(id=i, title=t, artist=artist, channel=name, channelId=channel, date=date[:10],
+                   **({"music": True} if mode == "api" else {}))
+              for i,t,date,name in rows if re.fullmatch(r"[a-zA-Z0-9_-]{11}",i or "") and t and name and date]
+    return result, {"artist": artist, "mode": mode, "complete": complete, "count": len(result)}
 
 
-with concurrent.futures.ThreadPoolExecutor(4) as pool:
-    batches = list(pool.map(read, channels.items()))
-items = {v["id"]: v for batch in batches for v in batch}
-if not batches[0] or sum(bool(b) for b in batches) < len(channels)*0.8:
-    sys.exit("Cobertura insuficiente. Se conserva el índice anterior.")
-output = {"updated": int(time.time()), "items": list(items.values())}
-Path("public/youtube.json").write_text(json.dumps(output,ensure_ascii=False,separators=(',',':'))+"\n")
-print(len(items), "publicaciones de",sum(bool(b) for b in batches),"canales")
+def main():
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(read, channels.items()))
+    batches = [rows for rows, _ in results]
+    coverage = [status for _, status in results]
+    items = {v["id"]: v for batch in batches for v in batch}
+    if not batches[0] or sum(bool(b) for b in batches) < len(channels)*0.8:
+        sys.exit("Cobertura insuficiente. Se conserva el índice anterior.")
+    path = Path("public/youtube.json")
+    if path.exists():
+        previous = json.loads(path.read_text())
+        previous_api = any(v.get("music") for v in previous.get("items", []))
+        if previous_api and (not key or any(x["mode"] == "failed" for x in coverage)):
+            sys.exit("No se sustituye un histórico API por un índice incompleto. Se conserva el anterior.")
+    output = {"updated": int(time.time()), "items": list(items.values()), "coverage": coverage}
+    path.write_text(json.dumps(output,ensure_ascii=False,separators=(',',':'))+"\n")
+    print(len(items), "publicaciones de",sum(bool(b) for b in batches),"canales")
+    print("Canales recorridos hasta el final:", sum(x["complete"] for x in coverage))
+    print("Modo:", "Data API" if key and not fixture else "publicaciones recientes (sin histórico)")
+
+
+if __name__ == "__main__":
+    main()
