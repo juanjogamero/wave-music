@@ -6,6 +6,8 @@ export type Video = {
   channel: string
   channelId: string
   date: string
+  music?: boolean
+  embeddable?: boolean
 }
 export const isVideo = (s: unknown): s is string =>
   typeof s === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(s)
