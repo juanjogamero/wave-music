@@ -226,12 +226,12 @@ export function App({ s, refresh }: { s: Data; refresh: () => Promise<void> }) {
   )
   const body = () => {
     if (personal && show('audio')) return <><p className="waveOpenNote">Audio de Audius y lanzamientos de Archive con licencia compatible. Reproduce las pistas disponibles con el reproductor de WAVE.</p><SearchPage explore={false} /></>
-    if (!personal && show('audio')) return <SearchPage explore={false} audioOnly />
+    if (!personal && ['audio','search','explore','youtube','catalog-review','music-artist'].includes(section)) return <SearchPage key={show('music-artist')?page:'audio-search'} explore={show('explore')} audioOnly />
     if (show('music-artist')) {
       let hint='';try{hint=decodeURIComponent(page.split('/')[2]||'').slice(0,120)}catch{}
       return <CatalogReview view="artist" artistId={id} artistHint={hint} />
     }
-    if (show('catalog-review') || (!personal && s.available.youtube && show('search')) || (personal && ['home', 'search', 'explore', 'youtube', 'radar'].includes(section))) return <CatalogReview view={section} />
+    if (personal && (show('catalog-review') || ( ['home', 'search', 'explore', 'youtube', 'radar'].includes(section)))) return <CatalogReview view={section} />
     if (show('home')) return <Home />
     if (show('explore') || show('search') || show('youtube'))
       return <SearchPage explore={show('explore')} />
