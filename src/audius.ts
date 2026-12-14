@@ -151,6 +151,13 @@ export function createAudius(
   }
   const makeAu = (rows: any[]) =>
     rows.filter((x) => x?.user && x.title && /^[\w-]+$/.test(x.id)).map(mapAu)
+  async function artistTracks(id: string, offset = 0) {
+    return makeAu(await au(
+      'users/' + encodeURIComponent(id) + '/tracks?' +
+      new URLSearchParams({ sort: 'date', limit: '24', offset: String(offset) }),
+      900000,
+    ))
+  }
   const audius: CatalogProvider &
     PlaybackProvider & { trending(offset: number, genre?: string): Promise<Track[]> } = {
     name: 'Audius',
@@ -171,7 +178,7 @@ export function createAudius(
       )
     },
     async recent(id) {
-      return makeAu(await au('users/' + encodeURIComponent(id) + '/tracks?sort=date&limit=24', 900000))
+      return artistTracks(id)
     },
     async detail(id) {
       return mapAu(await au('tracks/' + encodeURIComponent(id), 0))
@@ -219,8 +226,17 @@ export function createAudius(
       .map((x) => [x.id, {
         id: x.id, name: x.name, art: x.profile_picture?.['480x480'], verified: !!x.is_verified,
       }])).values()]
+    // Supplement broad search with the actual profile's tracks, without claiming
+    // that a similarly named account is the commercial artist.
+    const exact = artists.filter((a) => norm(a.name).replaceAll(' ', '') === norm(q).replaceAll(' ', ''))
+      .sort((a, b) => Number(b.verified) - Number(a.verified)).slice(0, 2)
+    const additional = await Promise.allSettled(exact.map((a) => artistTracks(a.id, offset)))
+    const tracks = [...new Map([
+      ...makeAu(data.tracks || []),
+      ...additional.flatMap((r) => r.status === 'fulfilled' ? r.value : []),
+    ].map((t) => [t.id, t])).values()]
     return {
-      tracks: makeAu(data.tracks || []),
+      tracks,
       artists,
       sets: [...(data.albums || []), ...(data.playlists || [])].filter(publicSet).map((x) => ({
         id: x.id,
@@ -239,5 +255,5 @@ export function createAudius(
     return { name: info.playlist_name, artist: info.user.name, album: info.is_album, tracks }
   }
 
-  return { audius, fullSearch, getSet }
+  return { audius, fullSearch, getSet, artistTracks }
 }
