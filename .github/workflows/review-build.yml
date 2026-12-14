@@ -1,0 +1,33 @@
+name: Compilar revision personal
+on:
+  push:
+    branches: [review/search-layout-build]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm test
+      - run: BASE_PATH=/wave-music/ npm run build -- --mode personal && node scripts/check-pages.ts
+      - run: npx playwright install --with-deps chromium && node scripts/check-personal.ts
+      - name: Preparar actualizacion de Pages sin tocar familia
+        run: |
+          git fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git worktree add --detach /tmp/wave-pages origin/gh-pages
+          cp -a dist/. /tmp/wave-pages/
+          touch /tmp/wave-pages/.nojekyll
+          printf '%s\n' '{"revision":"882ff3bef67aa27192adc7c94f106838ca91b938","edition":"personal-review","catalog":"partial","audioOnly":true,"audiomackPilot":true,"waveApi":1,"transport":"local","commercialLyrics":false,"searchLayoutFix":true}' > /tmp/wave-pages/review-version.json
+          cd /tmp/wave-pages
+          git add -A
+          git diff --cached --quiet -- familia || { echo "No modificar familia"; exit 1; }
+          git commit -m "Publicar correccion de filas de busqueda WAVE"
+          git push origin HEAD:refs/heads/review/search-layout-pages
+          echo "PAGES_CANDIDATE=$(git rev-parse HEAD)"
