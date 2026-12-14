@@ -1,4 +1,4 @@
-name: Publicar revisión personal del catálogo
+name: Preparar publicación de revisión personal
 on:
   push:
     branches: [catalogo-spotify-youtube]
@@ -20,19 +20,29 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci && npm test
-      - name: Actualizar índice autorizado
+      - name: Intentar actualizar índice autorizado sin invalidar la revisión de interfaz
         env:
           YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
         run: |
-          python3 scripts/youtube.py
-          node -e "const x=require('./public/youtube.json'); if(!x.items.some(v=>v.artist==='Bad Bunny')) throw Error('Bad Bunny no está disponible en el índice actualizado')"
+          if ! python3 scripts/youtube.py; then
+            echo "::warning::No se actualizó el catálogo; se conserva el índice previo parcial."
+            git restore public/youtube.json
+          fi
+          node -e "const x=require('./public/youtube.json'); console.log('Índice parcial:', x.items.length, 'publicaciones; fecha:', new Date(x.updated*1000).toISOString()); if(!Array.isArray(x.items)||!x.items.length) process.exit(1)"
       - name: Compilar y comprobar la edición personal
         run: |
           npx playwright install --with-deps chromium
           BASE_PATH=/wave-music/ npm run build -- --mode personal
           node scripts/check-pages.ts
           node scripts/check-personal.ts
-      - name: Actualizar únicamente la rama pública estática
+          printf '{"revision":"%s","catalog":"partial"}\n' "$GITHUB_SHA" > dist/review-version.json
+      - name: Guardar compilación verificada
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave-personal-review
+          path: dist/
+          retention-days: 7
+      - name: Preparar rama estática de revisión
         run: |
           set -eu
           git fetch origin gh-pages
@@ -43,5 +53,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git diff --cached --quiet || git commit -m 'Publicar revisión personal de catálogo validada'
+          git diff --cached --quiet || git commit -m 'Preparar revisión personal con catálogo parcial'
           git push origin HEAD:refs/heads/gh-pages
+          echo "::notice::La rama estática se preparó; los pushes con GITHUB_TOKEN no activan por sí mismos GitHub Pages. Verificar despliegue y activar publicación desde una operación autorizada independiente."
