@@ -583,8 +583,10 @@ export function SearchPage({ explore }: { explore: boolean }) {
     matchingRefs.filter((t) => t.album && (nameMatches(t.artist, q) || nameMatches(t.album, q)))
       .map((t) => [t.albumId || norm(t.artist + ' ' + t.album), t]),
   ).values()]
-  const matchingProfiles = profiles.filter((t) => nameMatches(t.name, q))
-    .sort((a, b) => Number(norm(b.name) === norm(q)) - Number(norm(a.name) === norm(q)))
+  const exactProfile = (name: string) => norm(name).replaceAll(' ', '') === norm(q).replaceAll(' ', '')
+  const matchingProfiles = profiles.filter((t) => knownArtist ? exactProfile(t.name) : nameMatches(t.name, q))
+    .sort((a, b) => Number(exactProfile(b.name)) - Number(exactProfile(a.name)) ||
+      Number(!!b.verified) - Number(!!a.verified))
   const matchingGroups = groups.filter((t) => searchMatches(q, [t.name, t.artist]))
   const matches = s.lists.filter((l) => norm(l.name).includes(norm(q)))
   const artists = [...new Map(tracks.map((t) => [t.artistId, t])).values()]
@@ -743,7 +745,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                     <a className="recordLink" key={t.artistId || t.artist} href={t.artistUrl || t.url}
                       target="_blank" rel="noreferrer">
                       <b>{t.artist}</b>
-                      <small>{t.artistUrl ? 'Ficha de artista' : 'Canción de referencia'} ↗</small>
+                      <small>{personal ? 'Apple Music' : 'MusicBrainz'} · {t.artistUrl ? 'Artista' : 'Canción de referencia'} ↗</small>
                     </a>
                   ))}
                 </section>
@@ -755,7 +757,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                     <a className="recordLink" key={t.albumId || t.artist + t.album} href={t.albumUrl || t.url}
                       target="_blank" rel="noreferrer">
                       <span><b>{t.album}</b><small>{t.artist}</small></span>
-                      <small>{t.albumUrl ? 'Ficha de álbum' : 'Canción de referencia'} ↗</small>
+                      <small>{personal ? 'Apple Music' : 'MusicBrainz'} · {t.albumUrl ? 'Álbum' : 'Canción de referencia'} ↗</small>
                     </a>
                   ))}
                 </section>
@@ -775,6 +777,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                         <Art />
                       )}
                       {t.name}
+                      <small>{t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
                     </a>
                   ))}
                 </div>
@@ -800,6 +803,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
               {kind === 'Artistas' &&
                 !matchingProfiles.length &&
                 !refArtists.length &&
+                !busy && !refStatus.startsWith('Buscando') &&
                 (artists.length ? (
                   <div className="gallery">
                     {artists.map((t) => (
@@ -815,6 +819,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
               {kind === 'Álbumes' &&
                 !matchingGroups.some((x) => x.album) &&
                 !refAlbums.length &&
+                !busy && !refStatus.startsWith('Buscando') &&
                 (albums.length ? (
                   <div className="stack">
                     {albums.map((t) => (
