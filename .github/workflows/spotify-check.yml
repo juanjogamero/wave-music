@@ -78,5 +78,25 @@ jobs:
           if not albums.get("items"):
               sys.exit("La consulta no devolvió álbumes.")
           print("Consulta de álbumes: correcta.")
+          sample = albums["items"][0]
+          album_id = urllib.parse.quote(sample["id"], safe="")
+          detail = api("albums/" + album_id, {"market": "ES"}, "Detalles de álbum")
+          assert detail.get("images") and detail.get("release_date") and detail.get("external_urls", {}).get("spotify"), "Faltan campos de portada, fecha o enlace"
+          print("Portadas, fechas y enlace oficial: correctos.")
+          tracks = api("albums/" + album_id + "/tracks", {"market": "ES", "limit": 5}, "Canciones del álbum")
+          assert tracks.get("items"), "No se recibieron canciones"
+          track_id = urllib.parse.quote(tracks["items"][0]["id"], safe="")
+          track = api("tracks/" + track_id, {"market": "ES"}, "Detalle de canción")
+          assert track.get("name") and track.get("artists") and track.get("external_urls", {}).get("spotify"), "Faltan metadatos de canción"
+          print("Canciones de álbum y detalles de canción: correctos.")
+          search_tracks = api("search", {"q": "JC Reyes", "type": "track", "market": "ES", "limit": 5}, "Búsqueda de canciones")
+          assert search_tracks.get("tracks", {}).get("items"), "Búsqueda de canciones vacía"
+          print("Búsqueda de canciones: correcta.")
+          if albums.get("next"):
+              second = api("artists/" + urllib.parse.quote(artist_id, safe="") + "/albums", {"market": "ES", "limit": 5, "offset": 5}, "Paginación de álbumes")
+              assert second.get("items") and second["items"][0]["id"] != sample["id"], "Paginación sin resultados distintos"
+              print("Paginación de discografía: correcta.")
+          else:
+              print("Paginación de discografía: no comprobada; una página.")
           print("Diagnóstico concluido. No se guardan metadatos ni tokens, no se modifica WAVE ni se integra la reproducción.")
           PY
