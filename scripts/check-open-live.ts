@@ -35,9 +35,9 @@ try{
     const artist=a.recordings[0]['artist-credit']?.[0]?.artist?.id
     if(!artist)throw Error('Falta la identidad del artista de control')
     await wait()
-    const d=await get('recording',{artist,inc:'artist-credits+releases+isrcs'})
-    if(!d.recordings?.length||!d['recording-count'])throw Error('No hay grabaciones del artista')
-    return {artistRecordings:d['recording-count'],control:a.count,example:b.recordings?.map((x:any)=>({title:x.title,artist:x['artist-credit']?.map((z:any)=>z.name).join(' ')})),albums:c.count}
+    const d=await get('recording','arid:'+artist)
+    if(!d.recordings?.length||!d.count)throw Error('No hay grabaciones del artista')
+    return {artistRecordings:d.count,control:a.count,example:b.recordings?.map((x:any)=>({title:x.title,artist:x['artist-credit']?.map((z:any)=>z.name).join(' ')})),albums:c.count}
   })
   console.log('Consulta real MusicBrainz desde origen WAVE:',JSON.stringify(result))
 }finally{await browser.close()}
