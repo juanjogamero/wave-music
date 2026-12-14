@@ -20,6 +20,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci && npm test
+      - run: node --test hosting/search-gateway/tests/search.test.mjs
+      - name: Verificar búsqueda global oficial con credencial privada
+        env:
+          YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
+        run: node scripts/check-global-youtube.mjs
       - run: python3 scripts/test_youtube_history.py
       - name: Incorporar índice de artistas y perfiles oficiales publicados
         run: |
@@ -27,13 +32,26 @@ jobs:
           git show FETCH_HEAD:youtube.json > public/youtube.json
           node -e "const x=require('./public/youtube.json'); console.log('Índice parcial:', x.items.length, 'publicaciones; fecha:', new Date(x.updated*1000).toISOString()); if(!Array.isArray(x.items)||!x.items.length) process.exit(1)"
       - name: Compilar y comprobar la edición personal
+        env:
+          VITE_WAVE_SEARCH_URL: ${{ vars.WAVE_SEARCH_URL }}
         run: |
           npx playwright install --with-deps chromium
           BASE_PATH=/wave-music/ npm run build -- --mode personal
           node scripts/check-pages.ts
           node scripts/check-personal.ts
-          node scripts/check-open-live.ts # Verificación de búsquedas y reproducción integrada
-          printf '{"revision":"%s","catalog":"partial"}\n' "$GITHUB_SHA" > dist/review-version.json
+          if node scripts/check-open-live.ts > "$RUNNER_TEMP/mb-check.log" 2>&1; then
+            cat "$RUNNER_TEMP/mb-check.log"
+            mb=verified
+          else
+            cat "$RUNNER_TEMP/mb-check.log"
+            if grep -Eq 'HTTP (429|503) en |MusicBrainz pide esperar antes de volver a consultar: (429|503)' "$RUNNER_TEMP/mb-check.log"; then
+              echo "::warning::MusicBrainz temporalmente limitado; catálogo secundario no verificado en vivo. La búsqueda oficial y las pruebas de interfaz son independientes."
+              mb=temporarily_unavailable
+            else
+              exit 1
+            fi
+          fi
+          printf '{"revision":"%s","catalog":"partial","musicbrainzLive":"%s"}\n' "$GITHUB_SHA" "$mb" > dist/review-version.json
       - name: Guardar compilación verificada
         uses: actions/upload-artifact@v4
         with:
@@ -51,6 +69,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git diff --cached --quiet || git commit -m 'Publicar búsqueda con audio integrado y corrección de discografías'
+          git diff --cached --quiet || git commit -m 'Publicar búsqueda independiente y preparar conexión privada'
           git push origin HEAD:refs/heads/gh-pages
           echo "::notice::La rama estática se preparó; los pushes con GITHUB_TOKEN no activan por sí mismos GitHub Pages. Verificar despliegue y activar publicación desde una operación autorizada independiente."
