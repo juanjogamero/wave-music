@@ -151,5 +151,7 @@ export function rankMusic(items: Video[], query: string, versions = false) {
     const previous=unique.get(k)
     if(!previous||n>score(previous))unique.set(k,v)
   }
-  return [...unique.values()].sort((a,b)=>score(b)-score(a)||b.date.localeCompare(a.date))
+  const sorted=[...unique.values()].sort((a,b)=>score(b)-score(a)||b.date.localeCompare(a.date))
+  if(q&&sorted.some(v=>norm(artistLabel(v.artist))===q||norm(artistLabel(v.channel))===q))return sorted.filter(v=>norm(artistLabel(v.artist))===q||norm(artistLabel(v.channel))===q||norm(songLabel(v))===q)
+  return sorted
 }
