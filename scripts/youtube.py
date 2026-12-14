@@ -14,7 +14,7 @@ channels = json.loads(Path("scripts/channels.json").read_text())
 key = os.getenv("YOUTUBE_KEY")
 fixture = os.getenv("FEED_DIR")
 # A bounded run avoids exhausting the project quota. Explicitly report truncation.
-max_pages = max(1, min(100, int(os.getenv("YOUTUBE_HISTORY_PAGES", "20"))))
+max_pages = max(1, min(100, int(os.getenv("YOUTUBE_HISTORY_PAGES", "60"))))
 
 
 def get(endpoint, **params):
@@ -49,7 +49,7 @@ def extended(channel):
                                  if i.get("contentDetails", {}).get("videoId")))
         if ids:
             videos = get("videos", part="snippet,status", id=",".join(ids))["items"]
-            rows.extend((v["id"],v["snippet"]["title"],v["snippet"]["publishedAt"],v["snippet"]["channelTitle"])
+            rows.extend((v["id"],v["snippet"]["title"],v["snippet"]["publishedAt"],v["snippet"]["channelTitle"],v["status"].get("embeddable") is True)
                         for v in videos if v["snippet"]["channelId"] == channel
                         and v["status"]["privacyStatus"] == "public" and v["snippet"]["categoryId"] == "10")
         token = page.get("nextPageToken", "")
@@ -82,8 +82,8 @@ def read(pair):
         except Exception as exc:
             print("Atom", artist, type(exc).__name__, file=sys.stderr)
     result = [dict(id=i, title=t, artist=artist, channel=name, channelId=channel, date=date[:10],
-                   **({"music": True} if mode == "api" else {}))
-              for i,t,date,name in rows if re.fullmatch(r"[a-zA-Z0-9_-]{11}",i or "") and t and name and date]
+                   **({"music": True, "embeddable": flags[0]} if mode == "api" and flags else {}))
+              for i,t,date,name,*flags in rows if re.fullmatch(r"[a-zA-Z0-9_-]{11}",i or "") and t and name and date]
     return result, {"artist": artist, "mode": mode, "complete": complete, "count": len(result)}
 
 
