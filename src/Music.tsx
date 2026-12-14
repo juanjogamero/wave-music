@@ -404,6 +404,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
     [rules, tune] = useState(false),
     [custom, apply] = useState<Rule>({})
   const device = useDevice()
+  const blockedKey = JSON.stringify(s.prefs.blocks)
   const q = explore ? '' : query.trim(),
     r = parse(q),
     natural = /\bbpm\b|sin canciones lentas|para entrenar|^entre (19|20)\d\d/i.test(q),
@@ -466,7 +467,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
       active = false
       clearTimeout(timer)
     }
-  }, [term, page, library, q, retryId, s.available.audius, s.available.musicbrainz, s.prefs.clean, s.prefs.blocks])
+  }, [term, page, library, q, retryId, s.available.audius, s.available.musicbrainz, s.prefs.clean, blockedKey])
   useEffect(() => {
     setRefs([])
     describe('')
@@ -752,7 +753,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                   {matchingGroups
                     .filter((t) => !!t.album === (kind === 'Álbumes'))
                     .map((t) => (
-                      <a href={'#set/' + t.id} key={t.id}>
+                      <a href={t.source === 'MusicBrainz' ? '#release/MusicBrainz/' + t.id : '#set/' + t.id} key={(t.source || 'Audius') + ':' + t.id}>
                         {t.art?.startsWith('https://') ? (
                           <img className="art" loading="lazy" alt="" src={t.art} />
                         ) : (
@@ -1158,7 +1159,7 @@ export function Collection({ page }: { page: string }) {
   }
   if (kind === 'artist') {
     const tracks = unique([...extra, ...all.filter((t) => t.source === id && t.artistId === aid)]),
-      t = tracks[0]
+      t = tracks.find(ready) || tracks[0]
     const name = artistInfo?.name || t?.artist || s.follows.find((f) => f.id === aid)?.name
     return (
       <>
