@@ -25,6 +25,8 @@ export function musicCandidates(items: Video[], query: string, versions = false)
 }
 
 let sessionApiKey = ''
+let sessionSearchAccess = ''
+const searchGateway = (()=>{try{const u=new URL(import.meta.env.VITE_WAVE_SEARCH_URL||'');return u.protocol==='https:' && u.hostname.endsWith('.vercel.app') && u.pathname==='/api/search' && !u.username && !u.password && !u.search && !u.hash?u.toString():''}catch{return ''}})()
 export function CatalogReview({ view = 'search', artistId = '' }: { view?: string; artistId?: string }) {
   const { query, search, s } = useWave()
   const [rows, setRows] = useState<Video[]>([])
@@ -34,6 +36,9 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
   const [versions, setVersions] = useState(false)
   const [limit, setLimit] = useState(24)
   const [key, setKey] = useState(sessionApiKey)
+  const [access,setAccess]=useState(sessionSearchAccess)
+  const gatewayReady=!!searchGateway&&!!access.trim()
+  const globalReady=personal?gatewayReady||!!key.trim():s.available.youtube
   const [liveRows, setLiveRows] = useState<Video[]>([])
   const [liveStatus, setLiveStatus] = useState('')
   const [liveBusy, setLiveBusy] = useState(false)
@@ -64,13 +69,23 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
   useEffect(() => { setTab('Todo') }, [q])
   useEffect(() => { if (selected) playerRef.current?.scrollIntoView({ block: 'nearest' }) }, [selected])
   async function searchLive(more = false) {
-    if (!q || liveBusy || (personal && !key.trim())) return
+    if (!q || liveBusy || !globalReady) return
     setLiveBusy(true)
     if (!more) { setLiveRows([]); setNextToken('') }
     setLiveQuery(q)
     setLiveStatus('')
     try {
-      if (personal) {
+      if (personal && gatewayReady) {
+        const url=new URL(searchGateway)
+        url.search=new URLSearchParams({q,...(more&&liveQuery===q&&nextToken?{pageToken:nextToken}:{})}).toString()
+        const response=await fetch(url,{headers:{Authorization:'Bearer '+access.trim()},credentials:'omit',signal:AbortSignal.timeout(25000)})
+        if(!response.ok)throw Error('Búsqueda global: '+response.status)
+        const result=await response.json()
+        if(!Array.isArray(result.videos))throw Error('Respuesta inválida')
+        const found:Video[]=result.videos.filter((v:any)=>isVideo(v.id)&&v.embeddable===true&&v.music===true&&/^UC[\w-]{22}$/.test(v.channelId)&&[v.title,v.artist,v.channel,v.date].every(x=>typeof x==='string'))
+        setLiveRows(prev=>more?[...new Map([...prev,...found].map(v=>[v.id,v])).values()]:found)
+        setNextToken(typeof result.nextPageToken==='string'?result.nextPageToken:'')
+      } else if (personal) {
         const params = new URLSearchParams({ part: 'snippet', type: 'video', videoCategoryId: '10', regionCode: 'ES', maxResults: '50', videoEmbeddable: 'true', q, key: key.trim(), ...(more && liveQuery === q && nextToken ? { pageToken: nextToken } : {}) })
         const response = await fetch('https://www.googleapis.com/youtube/v3/search?' + params, { signal: AbortSignal.timeout(15000), credentials: 'omit' })
         if (!response.ok) throw Error('YouTube API: ' + response.status)
@@ -85,7 +100,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       }
       setLiveStatus('Consulta completada. Los resultados son publicaciones musicales, no grabaciones verificadas.')
     } catch (e) {
-      setLiveStatus('No se pudo consultar la API de YouTube. Comprueba la clave, las restricciones o la cuota.')
+      setLiveStatus('No se pudo consultar la API de YouTube. Comprueba el acceso, la conexión o la cuota.')
     } finally { setLiveBusy(false) }
   }
   async function searchHistory(more = false) {
@@ -181,7 +196,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
         <label className="mobileSearch waveCatalogSearch"><Search size={20} /><input type="search" aria-label="Buscar en WAVE" placeholder="Canciones, artistas, álbumes…" value={query} onChange={e => search(e.target.value)} /></label>
         <div className="chips searchFilters">
           <button className={versions ? 'picked' : ''} aria-pressed={versions} onClick={() => setVersions(!versions)}>Incluir versiones y remixes</button>
-          {q && (personal ? !!key.trim() : s.available.youtube) && <button className="picked" disabled={liveBusy} onClick={() => void searchLive()}>{liveBusy ? 'Consultando YouTube…' : 'Buscar en la API de YouTube'}</button>}
+          {q && globalReady && <button className="picked" disabled={liveBusy} onClick={() => void searchLive()}>{liveBusy ? 'Consultando YouTube…' : 'Buscar en la API de YouTube'}</button>}
         </div>
         {!!q && <div className="tabs" aria-label="Tipo de resultado">{['Todo', 'Canciones', 'Artistas', 'Álbumes', 'Playlists'].map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>}
       </>}
@@ -198,6 +213,7 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
       {playbackError && <p role="status">{playbackError}</p>}
       {liveQuery === q && liveStatus && <p role="status">{liveStatus}</p>}
       {historyQuery === q && historyStatus && <p role="status">{historyStatus}</p>}
+      {searching && q && personal && searchGateway && !gatewayReady && <form className="actions" onSubmit={e=>{e.preventDefault();if(access.trim())sessionSearchAccess=access.trim()}}><label>Acceso familiar a búsqueda global <input type="password" autoComplete="off" aria-label="Código de búsqueda global" value={access} onChange={e=>{sessionSearchAccess=e.target.value;setAccess(e.target.value)}}/></label></form>}
       {searching && q && <div className="actions">{personal && knownChannel && !!key.trim() && <button className="btn" disabled={historyBusy} onClick={() => void searchHistory()}>{historyBusy ? 'Consultando histórico…' : 'Cargar histórico del artista'}</button>}</div>}
       {searching && personal && <div className="actions"><a className="btn" href={q?'#audio/'+encodeURIComponent(q):'#audio'}>Música con audio disponible en WAVE</a></div>}
       {searching && q && (tab==='Todo'||tab==='Canciones') && <PlayableCatalog key={q} query={q} versions={versions}/>}
@@ -237,12 +253,13 @@ export function CatalogReview({ view = 'search', artistId = '' }: { view?: strin
         
         {searching && q && tab === 'Playlists' && <Empty text="No hay listas de reproducción de YouTube indexadas. Tus listas se encuentran en Biblioteca." />}
         {personal && historyQuery === q && historyToken && <button className="btn" disabled={historyBusy || !key.trim()} onClick={() => void searchHistory(true)}>Cargar publicaciones más antiguas</button>}
-        {liveQuery === q && nextToken && <button className="btn" disabled={liveBusy || (personal && !key.trim())} onClick={() => void searchLive(true)}>Más resultados de YouTube API</button>}
+        {liveQuery === q && nextToken && <button className="btn" disabled={liveBusy || !globalReady} onClick={() => void searchLive(true)}>Más resultados de YouTube API</button>}
       </>}
       <details className="waveCatalogSettings"><summary>Catálogo y conexiones</summary>
         <p>YouTube aporta publicaciones musicales; MusicBrainz aporta fichas y portadas de Cover Art Archive. Cada fuente tiene su propia cobertura. El reproductor oficial es visible y puede incluir anuncios o restricciones.</p>
+        {personal&&searchGateway&&<p>{gatewayReady?'Búsqueda mundial conectada al servidor privado.':'Introduce el código de acceso familiar para habilitar búsqueda mundial.'}</p>}
         {personal ? <details><summary>Conectar búsqueda global (YouTube Data API)</summary><p>Clave de tu proyecto de Google Cloud restringida a YouTube Data API v3 y al origen web autorizado. Se mantiene únicamente en memoria hasta cerrar o recargar WAVE; no se guarda en el código. Cada búsqueda consume cuota.</p><input type="password" autoComplete="off" aria-label="Clave de YouTube Data API" value={key} onChange={e => { sessionApiKey = e.target.value; setKey(e.target.value) }}/><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a></details> : <p>{s.available.youtube ? 'Fuente YouTube activada en el servidor.' : 'Fuente YouTube no activada en el servidor.'}</p>}
-        {!(q && (personal ? !!key.trim() : s.available.youtube)) && <button className="btn" disabled={!q || liveBusy || (personal ? !key.trim() : !s.available.youtube)} onClick={() => void searchLive()}>Buscar en la API de YouTube</button>}
+        {!(q && globalReady) && <button className="btn" disabled={!q || liveBusy || !globalReady} onClick={() => void searchLive()}>Buscar en la API de YouTube</button>}
         <p>Las credenciales de Spotify han superado el diagnóstico de acceso. Su catálogo no está integrado en WAVE; la búsqueda en Spotify abre su servicio oficial.</p>
         <div className="actions">{q && <a className="btn" href={'https://music.youtube.com/search?q=' + encodeURIComponent(q)} target="_blank" rel="noreferrer">Buscar más en YouTube Music</a>}<a className="btn" href={q ? 'https://open.spotify.com/search/' + encodeURIComponent(q) : 'https://open.spotify.com/'} target="_blank" rel="noreferrer">Abrir Spotify</a></div>
       </details>
