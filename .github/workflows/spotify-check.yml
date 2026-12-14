@@ -1,0 +1,82 @@
+name: Comprobar conexión oficial de Spotify
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/spotify-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validar credenciales y acceso de lectura
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          client_id = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
+          client_secret = os.environ.get("SPOTIFY_CLIENT_SECRET", "").strip()
+          if not client_id or not client_secret:
+              print("::error::Faltan las credenciales de Spotify en los secretos del repositorio.")
+              sys.exit(1)
+
+          def request_json(request, stage):
+              try:
+                  with urllib.request.urlopen(request, timeout=20) as res:
+                      return json.load(res)
+              except urllib.error.HTTPError as error:
+                  print(f"::error::{stage}: HTTP {error.code}")
+                  if error.code == 429:
+                      print("Cuota o límite de peticiones alcanzado. Respetar Retry-After.")
+                  elif error.code == 403:
+                      print("Comprobar el nivel de acceso, requisitos y permisos de la app.")
+                  elif error.code in (400, 401):
+                      print("Comprobar las credenciales y configuración de la aplicación.")
+                  sys.exit(1)
+              except (urllib.error.URLError, TimeoutError, ValueError):
+                  print(f"::error::{stage}: respuesta no disponible o inválida")
+                  sys.exit(1)
+
+          auth = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
+          token_data = request_json(urllib.request.Request(
+              "https://accounts.spotify.com/api/token",
+              data=urllib.parse.urlencode({"grant_type": "client_credentials"}).encode(),
+              headers={"Authorization": "Basic " + auth,
+                       "Content-Type": "application/x-www-form-urlencoded"},
+              method="POST"), "Autenticación")
+          token = token_data.get("access_token")
+          if not token:
+              sys.exit("Spotify no devolvió un token válido.")
+          print("Autenticación Spotify: correcta.")
+
+          def api(path, params, stage):
+              url = "https://api.spotify.com/v1/" + path + "?" + urllib.parse.urlencode(params)
+              return request_json(urllib.request.Request(
+                  url, headers={"Authorization": "Bearer " + token}), stage)
+
+          results = api("search", {"q": "Bad Bunny", "type": "artist",
+                                   "market": "ES", "limit": 1}, "Búsqueda de artista")
+          artists = results.get("artists", {}).get("items", [])
+          if not artists:
+              sys.exit("La búsqueda no devolvió artistas.")
+          print("Consulta de artistas: correcta.")
+          artist_id = artists[0]["id"]
+          albums = api("artists/" + urllib.parse.quote(artist_id, safe="") + "/albums",
+                       {"market": "ES", "limit": 5}, "Consulta de álbumes")
+          if not albums.get("items"):
+              sys.exit("La consulta no devolvió álbumes.")
+          print("Consulta de álbumes: correcta.")
+          print("Diagnóstico concluido. No se guardan metadatos ni tokens, no se modifica WAVE ni se integra la reproducción.")
+          PY
