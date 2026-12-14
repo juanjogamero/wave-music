@@ -48,3 +48,11 @@ Consultas HTTP de lectura a la API pública de Audius: users/search y tracks/sea
 | Estopa | 0/24 | 0/24 | 19/20 |
 
 Se observaron versiones de terceros y coincidencias irrelevantes en Audius. No se comprobó reproducción ni derechos de esas grabaciones, y la muestra de primeras páginas no demuestra ausencia total en el proveedor. Las fichas de iTunes tampoco validan identidad por ISRC ni audio. La diferencia confirma que ampliar solo las consultas de Audius no resuelve el objetivo comercial.
+
+## Piloto de reproducción integrada Audiomack · 14/12/2026
+
+El proveedor declara que sus publicaciones disponen de reproductores integrables gratuitamente: https://creators.audiomack.com/about. Se verificaron 11 páginas públicas de reproductor oficial con título, autor y duración (7 Yan Block y 4 JC Reyes), sin extraer audio. Fuente de ejemplo: https://audiomack.com/yanblock/song/yeye-4790145. AVÍSAME devolvió restricción territorial y se excluyó. Modo Oculto no respondió a tiempo; no se incluye. Una versión de Estopa requiere Audiomack+ y se excluye.
+
+La integración piloto es un índice pequeño comprobado manualmente, no una API de búsqueda mundial. Se muestra únicamente en edición personal, bajo acción explícita, con iframe oficial visible, atribución, posibles anuncios y restricciones. No se cuenta como pista de transporte nativo, no se oculta el reproductor, no se incorporan URLs de audio ni se evita la autenticación. No se afirma que la duración se haya reproducido íntegra ni se ha probado disponibilidad en España. No se activa si está habilitado el filtro de contenido limpio. Las fichas externas de canciones quedan plegadas por defecto.
+
+Para ampliar automáticamente se requiere autorización de Audiomack para el modelo de WAVE, credenciales de API guardadas en backend (OAuth 1.0a, https://audiomack.com/data-api/docs) y pruebas de derechos, cuotas, publicidad y reproducción territorial. No hay confirmación de coste cero, ni se ha contratado un proveedor. SoundCloud requiere licencia expresa para agregadores de streaming según https://developers.soundcloud.com/docs/api/terms-of-use/. No se modifica la decisión de audio sin vídeo. CAT-03 sigue bloqueada.
