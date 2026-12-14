@@ -456,7 +456,7 @@ export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: ()
             <Art t={t} />
             <span>
               <b>{t.title}</b>
-              <small>{t.artist}</small>
+              <small>{t.artist}{t.licenseUrl ? ' · Jamendo · CC' : ''}</small>
             </span>
           </button>
           {heart}
@@ -528,6 +528,7 @@ export function Player({ p, liked, like }: { p: Engine; liked: boolean; like: ()
               <a href={t.link} rel="noreferrer" target="_blank">
                 {t.source} ↗
               </a>
+              {t.licenseUrl && <a href={t.licenseUrl} target="_blank" rel="noreferrer">Licencia CC</a>}
               <button
                 onClick={() => {
                   p.setPanel('Cola')
@@ -555,6 +556,7 @@ export function Queue({ p }: { p: Engine }) {
           <a target="_blank" rel="noreferrer" href={p.current.link}>
             {p.current.artist} · {p.current.source} ↗
           </a>
+          {p.current.licenseUrl && <a href={p.current.licenseUrl} target="_blank" rel="noreferrer">Licencia CC</a>}
         </>
       )}
       <h3>A continuación</h3>
