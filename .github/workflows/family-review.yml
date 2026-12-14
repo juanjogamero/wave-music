@@ -2,7 +2,7 @@ name: Preparar revisión familiar solo audio
 on:
   push:
     branches: [catalogo-spotify-youtube]
-    paths: ['.github/workflows/family-review.yml']
+    paths: ['.github/workflows/family-review.yml', 'scripts/check-family.ts']
 permissions:
   contents: write
 concurrency:
@@ -32,8 +32,8 @@ jobs:
           BASE_PATH: /wave-music/familia/
           VITE_API_BASE: https://wave-api.depofibra.es/api
         run: |
-          git fetch --depth=1 origin youtube-data
-          git show FETCH_HEAD:youtube.json > public/youtube.json
+          # Audio-only edition does not need the YouTube index.
+          rm -f public/youtube.json
           npm run build
           node scripts/check-pages.ts
           node scripts/check-family.ts
