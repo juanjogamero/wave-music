@@ -1,6 +1,24 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Disc3, ExternalLink, UserRound } from 'lucide-react'
+import { linkedCatalogAudio } from './catalogAudio.ts'
+import type { Video } from './youtube.ts'
 import { type Entry, type Kind, searchOpen, artistReleases, artistRecordings, albumTracks, mb, validId } from './openCatalog.ts'
+
+function LinkedAudio({entry,onPlay}:{entry:Entry;onPlay:(v:Video)=>void}){
+  const [status,setStatus]=useState<'idle'|'busy'|'missing'|'error'>('idle')
+  const [controller,setController]=useState<AbortController>()
+  useEffect(()=>()=>controller?.abort(),[controller])
+  async function check(){
+    const c=new AbortController();setController(c);setStatus('busy')
+    try{
+      const video=await linkedCatalogAudio(entry,c.signal)
+      if(c.signal.aborted)return
+      if(video){setStatus('idle');onPlay(video)}
+      else setStatus('missing')
+    }catch{if(!c.signal.aborted)setStatus('error')}
+  }
+  return status==='missing'?<small className="waveOpenNote">Audio no disponible</small>:<button className="btn" disabled={status==='busy'} onClick={()=>void check()}>{status==='busy'?'Comprobando…':status==='error'?'Reintentar audio':'Comprobar audio'}</button>
+}
 
 function Artwork({ entry }: {entry:Entry}) {
   const [attempt,setAttempt]=useState(0)
@@ -9,7 +27,7 @@ function Artwork({ entry }: {entry:Entry}) {
 }
 const link=(e:Entry)=>'https://musicbrainz.org/'+e.kind+'/'+e.id
 const duration=(ms?:number)=>ms?Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0'):''
-export function OpenCatalog({query,tab,findAudio,playAudio}:{query:string;tab:string;findAudio:(e:Entry)=>string|undefined;playAudio:(id:string)=>void}) {
+export function OpenCatalog({query,tab,findAudio,playAudio,playLinked}:{query:string;tab:string;findAudio:(e:Entry)=>string|undefined;playAudio:(id:string)=>void;playLinked:(v:Video)=>void}) {
   const kind:Kind=tab==='Artistas'?'artist':tab==='Álbumes'?'release-group':'recording'
   const [detail,setDetail]=useState<Entry>()
   const [artistMode,setArtistMode]=useState<'albums'|'songs'>('albums')
@@ -89,7 +107,7 @@ export function OpenCatalog({query,tab,findAudio,playAudio}:{query:string;tab:st
     {rows.length>0&&<div className="waveOpenRows">{rows.map((e,i)=>{const audioId=e.kind==='recording'?findAudio(e):undefined; return <article className="waveOpenRow" key={e.id+'-'+i}>
       {e.kind==='recording'?<a className="waveOpenArt" aria-label={'Ficha de '+e.title} href={link(e)} target="_blank" rel="noreferrer"><Artwork key={e.id} entry={e}/></a>:<button className="waveOpenArt" aria-label={'Ver '+e.title} onClick={()=>open(e)}><Artwork key={e.id} entry={e}/></button>}
       <div className="waveOpenText">{e.kind==='recording'?<a className="one" href={link(e)} target="_blank" rel="noreferrer">{e.title}</a>:<button className="one" onClick={()=>open(e)}>{e.title}</button>}<small>{[e.artist,e.album,e.type,e.date,duration(e.ms)].filter(Boolean).join(' · ')}</small></div>
-      {e.kind==='recording'?(audioId?<button className="btn" onClick={()=>playAudio(audioId)}>Escuchar coincidencia</button>:<small className="waveOpenNote">Audio no disponible</small>):<button className="btn" onClick={()=>open(e)}>Ver ficha</button>}
+      {e.kind==='recording'?(audioId?<button className="btn" onClick={()=>playAudio(audioId)}>Escuchar coincidencia</button>:<LinkedAudio key={e.id} entry={e} onPlay={playLinked}/>):<button className="btn" onClick={()=>open(e)}>Ver ficha</button>}
       <a className="icon" aria-label={'Fuente MusicBrainz: '+e.title} href={link(e)} target="_blank" rel="noreferrer"><ExternalLink size={16}/></a>
     </article>})}</div>}
     {busy&&<p role="status">Consultando catálogo musical…</p>}
