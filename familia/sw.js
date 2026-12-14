@@ -1,5 +1,5 @@
-const key='wave-'+self.registration.scope+'-',version=key+'62dc1c5c5a0e'
-const files=["./apple.png","./catalogo-preview.html","./index.html","./manifest.webmanifest","./mark.svg","./maskable.png","./wave-192.png","./wave-512.png","./assets/Account-Cv1n6dkq.js","./assets/Admin-Co3RLc7o.js","./assets/Community-CT_2_-jl.js","./assets/Studio-Qs7_5URE.js","./assets/analysis.worker-yg48l-De.js","./assets/drag-measure-DoHY-a9I.js","./assets/index-8kD3hF23.js","./assets/index-D5rBrtQU.css","./assets/inter-latin-wght-normal-B-_oQOMI.woff2","./assets/layout-fetched-B6PaFY6v.js","./assets/measure-B1yC9Na1.js"];
+const key='wave-'+self.registration.scope+'-',version=key+'e12d97467cd3'
+const files=["./apple.png","./catalogo-preview.html","./index.html","./manifest.webmanifest","./mark.svg","./maskable.png","./wave-192.png","./wave-512.png","./assets/Account-COdHVYzB.js","./assets/Admin-DIJxsV_a.js","./assets/Community-DUDhbc4j.js","./assets/Studio-BqrmY5Q3.js","./assets/analysis.worker-yg48l-De.js","./assets/drag-measure-DY_u96yH.js","./assets/index-BKvrtTFr.js","./assets/index-D5rBrtQU.css","./assets/inter-latin-wght-normal-B-_oQOMI.woff2","./assets/layout-fetched-z1w0xc9i.js","./assets/measure-D292qE7H.js"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files))))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith(key)&&n!==version)await caches.delete(n);await self.clients.claim()})()))
 self.addEventListener('message',e=>{if(e.data==='update')self.skipWaiting()})
