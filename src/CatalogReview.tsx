@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { loadIndex, selectVideos, variant, videoId, type Video } from './youtube.ts'
 import { useWave } from './context.ts'
+import { api, personal } from './client.ts'
 import { Loading, Empty } from './ui.tsx'
 
 // Channel publications are candidates, not verified recordings or album artwork.
@@ -18,15 +19,41 @@ export function musicCandidates(items: Video[], query: string, versions = false)
 }
 
 export function CatalogReview() {
-  const { query: initialQuery } = useWave()
-  const [query, search] = useState(initialQuery)
+  const { query, search, s } = useWave()
   const [rows, setRows] = useState<Video[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [retry, setRetry] = useState(0)
   const [versions, setVersions] = useState(false)
   const [limit, setLimit] = useState(24)
+  const [key, setKey] = useState('')
+  const [liveRows, setLiveRows] = useState<Video[]>([])
+  const [liveStatus, setLiveStatus] = useState('')
+  const [liveBusy, setLiveBusy] = useState(false)
+  const [liveQuery, setLiveQuery] = useState('')
   const q = query.trim()
+  async function searchLive() {
+    if (!q || liveBusy || (personal && !key.trim())) return
+    setLiveBusy(true)
+    setLiveRows([])
+    setLiveQuery(q)
+    setLiveStatus('')
+    try {
+      if (personal) {
+        const params = new URLSearchParams({ part: 'snippet', type: 'video', videoCategoryId: '10', regionCode: 'ES', maxResults: '25', q, key: key.trim() })
+        const response = await fetch('https://www.googleapis.com/youtube/v3/search?' + params, { signal: AbortSignal.timeout(15000), credentials: 'omit' })
+        if (!response.ok) throw Error('YouTube API: ' + response.status)
+        const data = await response.json()
+        setLiveRows((data.items || []).filter((x: any) => /^[a-zA-Z0-9_-]{11}$/.test(x.id?.videoId) && /^UC[\\w-]{22}$/.test(x.snippet?.channelId)).map((x: any) => ({ id: x.id.videoId, title: x.snippet.title, channel: x.snippet.channelTitle, artist: x.snippet.channelTitle, channelId: x.snippet.channelId, date: x.snippet.publishedAt.slice(0, 10) })))
+      } else {
+        const result = await api<{ videos: Video[] }>('catalog?' + new URLSearchParams({ source: 'YouTube', q }))
+        setLiveRows(result.videos)
+      }
+      setLiveStatus('Consulta completada. Los resultados son publicaciones musicales, no grabaciones verificadas.')
+    } catch (e) {
+      setLiveStatus('No se pudo consultar la API de YouTube. Comprueba la clave, las restricciones o la cuota.')
+    } finally { setLiveBusy(false) }
+  }
   useEffect(() => {
     let active = true
     setLoading(true)
@@ -41,7 +68,8 @@ export function CatalogReview() {
     return () => { active = false }
   }, [retry])
   useEffect(() => { setLimit(24) }, [q, versions])
-  const matches = musicCandidates(rows, q, versions)
+  const indexed = musicCandidates(rows, q, versions)
+  const matches = [...new Map([...(liveQuery === q ? liveRows.filter(v => versions || !variant(v)) : []), ...indexed].map(v => [v.id, v])).values()]
   const artists = [...new Set(musicCandidates(rows, '').map(v => v.artist))].sort((a, b) => a.localeCompare(b))
   const direct = videoId(q)
   return (
@@ -56,9 +84,12 @@ export function CatalogReview() {
       </div>
       {!q && <div className="chips">{artists.map(a => <button key={a} onClick={() => search(a)}>{a}</button>)}</div>}
       <h2>YouTube</h2>
+      {personal ? <details><summary>Conectar búsqueda global (YouTube Data API)</summary><p>Introduce una clave de tu proyecto de Google Cloud, restringida a YouTube Data API v3 y al origen web autorizado. No se guarda ni se incorpora al código. Cada búsqueda consume cuota.</p><input type="password" autoComplete="off" aria-label="Clave de YouTube Data API" value={key} onChange={e => setKey(e.target.value)} /><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a></details> : <p>{s.available.youtube ? 'Fuente YouTube activada en el servidor.' : 'Fuente YouTube no activada en el servidor.'}</p>}
+      <button className="btn" disabled={!q || liveBusy || (personal ? !key.trim() : !s.available.youtube)} onClick={() => void searchLive()}>{liveBusy ? 'Consultando YouTube…' : 'Buscar en la API de YouTube'}</button>
+      {liveQuery === q && liveStatus && <p role="status">{liveStatus}</p>}
       <p>La reproducción se abre en YouTube; no se extrae audio ni se oculta el reproductor.</p>
       {direct && <a className="btn" href={'https://www.youtube.com/watch?v=' + direct} target="_blank" rel="noreferrer">Abrir enlace en YouTube</a>}
-      {loading ? <Loading /> : error ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
+      {loading && !matches.length ? <Loading /> : error && !matches.length ? <Empty text={error}><button className="btn" onClick={() => setRetry(n => n + 1)}>Reintentar</button></Empty> : <>
         <p>{matches.length} publicaciones candidatas</p>
         {!matches.length && <Empty text="No hay coincidencias en el índice parcial." />}
         <div className="discoverGrid">
