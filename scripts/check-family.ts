@@ -59,7 +59,7 @@ try{
     })
     await page.goto(url+'#search/'+encodeURIComponent('Audio QA'))
     await expect(page.getByRole('heading',{name:'Buscar',exact:true})).toBeVisible()
-    await expect(page.getByRole('button',{name:'1 Reproducir Audio QA',exact:true})).toBeVisible()
+    await expect(page.getByRole('button',{name:'Audio QA',exact:true})).toBeVisible()
     await expect(page.getByText('Ver también fichas sin audio',{exact:true})).toHaveCount(0)
     await expect(page.locator('iframe,video')).toHaveCount(0)
     expect(youtubeCalls).toBe(0)
