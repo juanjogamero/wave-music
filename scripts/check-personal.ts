@@ -105,6 +105,41 @@ try {
     await page.getByRole('button', { name: 'Cerrar reproductor' }).click()
     await expect(page.locator('iframe')).toHaveCount(0)
     await expect.poll(() => page.locator('.content').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThan(3)
+    // Global catalogue fixtures are outside the 45 indexed channels.
+    const aid='11111111-1111-4111-8111-111111111111', gid='22222222-2222-4222-8222-222222222222', rid='33333333-3333-4333-8333-333333333333', tid='44444444-4444-4444-8444-444444444444', tid2='55555555-5555-4555-8555-555555555555'
+    const credit=[{name:'Artista Global QA',artist:{id:aid,name:'Artista Global QA'}}]
+    await page.route('https://musicbrainz.org/ws/2/**',route=>{
+      const u=new URL(route.request().url()),path=u.pathname
+      const group={id:gid,title:'Álbum Global QA','artist-credit':credit,'primary-type':'Album','first-release-date':'2018-01-01'}
+      const recording={id:tid,title:'Canción Global QA','artist-credit':credit,length:180000,releases:[{id:rid,title:group.title,'release-group':group}]}
+      let json:any={}
+      if(path.endsWith('/recording'))json={count:2,recordings:[u.searchParams.get('offset')==='0'?recording:{...recording,id:tid2,title:'Segunda canción QA'}]}
+      else if(path.endsWith('/artist'))json={count:1,artists:[{id:aid,name:'Artista Global QA'}]}
+      else if(path.endsWith('/artist/'+aid))json={relations:[]}
+      else if(path.endsWith('/release-group'))json={count:1,'release-group-count':1,'release-groups':[group]}
+      else if(path.endsWith('/release'))json={releases:[{id:rid,country:'ES'}]}
+      else if(path.endsWith('/release/'+rid))json={title:group.title,media:[{tracks:[{recording,title:recording.title,length:recording.length,'artist-credit':credit}]}]}
+      return route.fulfill({json})
+    })
+    await page.route('https://coverartarchive.org/**', route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uUAAAAASUVORK5CYII=','base64')}))
+    await page.goto(url+'#search/Artista%20Global%20QA')
+    const open=page.getByRole('region',{name:'Catálogo musical abierto'})
+    await expect(open.getByRole('link',{name:'Canción Global QA',exact:true})).toBeVisible({timeout:15000})
+    await expect(open.getByRole('img',{name:'Portada de Canción Global QA'})).toHaveAttribute('src','https://coverartarchive.org/release-group/'+gid+'/front-250')
+    await open.getByRole('button',{name:'Más resultados del catálogo'}).click()
+    await expect(open.getByRole('link',{name:'Segunda canción QA',exact:true})).toBeVisible({timeout:15000})
+    await page.getByRole('button',{name:'Artistas',exact:true}).click()
+    await open.getByRole('button',{name:'Ver ficha',exact:true}).click({timeout:15000})
+    await expect(open.getByRole('heading',{name:'Artista Global QA',exact:true})).toBeVisible()
+    await open.getByRole('button',{name:'Álbum Global QA',exact:true}).click({timeout:15000})
+    await expect(open.getByRole('heading',{name:'Álbum Global QA',exact:true})).toBeVisible()
+    await expect(open.getByRole('link',{name:'Canción Global QA',exact:true})).toBeVisible({timeout:15000})
+    await expect(open.getByRole('link',{name:'Edición consultada'})).toHaveAttribute('href','https://musicbrainz.org/release/'+rid)
+    await open.getByRole('button',{name:'Volver al catálogo'}).click()
+    await expect(open.getByRole('heading',{name:'Artista Global QA',exact:true})).toBeVisible()
+    await page.getByRole('button',{name:'Álbumes',exact:true}).click()
+    await expect(open.getByRole('button',{name:'Álbum Global QA',exact:true})).toBeVisible({timeout:15000})
+    await expect.poll(() => page.locator('.content').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThan(3)
     expect(errors).toEqual([])
     await page.close()
     console.log('Interfaz personal comprobada a ' + width + ' px')
