@@ -44,3 +44,7 @@ El propietario pide que aparezcan todos los artistas y canciones, sin vídeo, si
 ### D-YT · modo VPS (15 de diciembre de 2026)
 
 Con el frontend en GitHub Pages y la API en un VPS, la URL de audio que entrega YouTube no sirve al navegador porque está ligada a la IP del servidor. Con WAVE_PUBLIC_API_URL definida, la API retransmite el audio por GET /api/ytdlp/audio/:ref con una firma HMAC de 3 horas emitida por /api/v1/playback/resolve (la clave es aleatoria por proceso). No se guarda audio en disco. YouTube puede rechazar las peticiones desde la IP del VPS; en ese caso la fuente no estará disponible y no se implementan medidas para eludir esa restricción.
+
+## D-IT · catálogo iTunes con preescucha de 30 s · 15 de diciembre de 2026
+
+El propietario pide que aparezcan todos los artistas y canciones como en Spotify y que se puedan reproducir. Se añade iTunes como fuente de catálogo y de preescucha (30 s). Las canciones completas siguen dependiendo de Audius, Jamendo y los demás proveedores. Las preescuchas son material promocional de Apple: no se descargan, no se guardan y siempre se enlaza a la ficha de Apple Music. Se limita a dos peticiones por búsqueda por el límite de Apple (unas 20 por minuto).
