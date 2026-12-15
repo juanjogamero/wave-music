@@ -132,7 +132,9 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     listen.current = crypto.randomUUID()
     session.current = { private: pref.private, mode: pref.mode }
     try {
-      const { urls } = await api<{ urls: string[] }>('stream/' + t.id)
+      const { urls } = t.source === 'Jamendo'
+        ? await api<{ urls: string[] }>('v1/playback/resolve', { recordingId: t.id, territory: 'ES' })
+        : await api<{ urls: string[] }>('stream/' + t.id)
       if (gen !== generation.current) return
       let i = 0,
         from = 0
