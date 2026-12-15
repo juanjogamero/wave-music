@@ -18,7 +18,10 @@ it('filtra intromisiones y versiones de terceros en búsquedas de artista', () =
     { ...t, id: '3', artist: 'Otro', title: 'JC Reyes' },
   ]
   expect(audioResults(rows, 'jc reyes', false, true)).toEqual([])
-  expect(audioResults(rows, 'jc reyes', true, true).map((x) => x.id)).toEqual(['3', '1'])
+  // Activar versiones no desactiva la identidad del artista solicitado.
+  expect(audioResults(rows, 'jc reyes', true, true)).toEqual([])
+  // Una búsqueda libre sí puede incluir canciones que mencionen ese nombre.
+  expect(audioResults(rows, 'jc reyes', true, false).map((x) => x.id)).toEqual(['3', '1'])
   expect(asksVersion('Tema Remix')).toBe(true)
 })
 it('combina, conserva versiones distintas y descarta filas sin permiso', () => {
