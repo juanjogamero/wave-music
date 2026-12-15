@@ -66,3 +66,50 @@ Opcionalmente, configura YOUTUBE_KEY como secreto de Actions restringido a YouTu
 ## Búsqueda única de audio · 14 de diciembre de 2026
 
 El índice de canales queda para identificar títulos de enlaces entrantes. La búsqueda unificada de audio no necesita YOUTUBE_KEY. La interfaz ya no muestra un buscador de vídeos.
+
+
+## Adaptador privado yt-dlp (grabaciones autorizadas)
+
+La imagen Docker instala yt-dlp 2026.12.12 en un entorno Python aislado. No se
+habilita el adaptador si WAVE_YTDLP_REGISTRY está vacío. El reproductor de
+GitHub Pages personal no ejecuta Python; la integración corresponde a la API
+autenticada (edición familiar).
+
+El operador conserva fuera del repositorio un JSON de grabaciones de Jamendo
+con permiso de reproducción verificado. Cada entrada contiene:
+
+- approved: true, después de revisar los derechos de la grabación concreta.
+- rights: referencia escrita de la autorización.
+- expiresAt: fecha ISO 8601 de vencimiento de la aprobación.
+- territories: lista de países autorizados, incluyendo ES cuando proceda.
+- recording: objeto íntegro de la ficha de Openverse de esa grabación.
+  Solo se admiten fichas musicales de Jamendo, CC BY o CC0, con identificación
+  coincidente del autor y del MP3 directo publicado por el índice.
+
+El archivo no puede contener enlaces arbitrarios ni credenciales. Configura
+WAVE_YTDLP_REGISTRY con la ruta absoluta visible para el proceso de Node
+(por ejemplo /data/authorized-ytdlp.json en el volumen privado existente).
+Limita los permisos de escritura al operador, no publiques este archivo ni
+lo conviertas en un formulario accesible por usuarios. Para revocar una
+entrada, actualiza el archivo y reinicia el proceso; las caducidades se
+comprueban en cada búsqueda y resolución.
+
+La API /api/v1/capabilities indica Jamendo con audio authorized-ytdlp y su
+estado de activación. La búsqueda y las fichas de artista consultan el
+registro. Al reproducir se vuelve a verificar la ficha de licencia, luego
+yt-dlp inspecciona el MP3 público usando exclusivamente el extractor
+genérico, sin descargar, sin plugins, sin credenciales y con un límite de
+tiempo/concurrencia. Se devuelve solo la URL original publicada por Jamendo,
+no URLs alternativas extraídas de otros sitios. Si una comprobación falla,
+no se concede reproducción. El historial y la atribución se mantienen en
+WAVE. No habilita el catálogo de Spotify ni extracción de YouTube.
+
+Pruebas: `npm test`, `npm run build` y, con el ejecutable instalado,
+`node scripts/check-ytdlp-live.ts`. Esta última prueba utiliza una ficha CC BY
+conocida; no acredita el catálogo completo ni el servidor de producción.
+
+En una instalación existente, conserva el volumen y la configuración
+privada; **no ejecutes de nuevo el alta inicial ni borres volúmenes**. Haz
+primero copia de seguridad y prueba la imagen fuera de producción. Tras
+instalarla y configurar el registro, comprueba los endpoints autenticados
+de capacidades, búsqueda y resolución, además de la reproducción real.
