@@ -135,6 +135,14 @@ describe('coincidencia para pistas de iTunes', () => {
     expect(await yt.embedFor(apple)).toEqual(['bbbbbbbbbbb', 'ccccccccccc'])
     expect(calls.every((a) => a.includes('--flat-playlist') && !a.includes('--no-playlist'))).toBe(true)
   })
+  it('para el reproductor oficial acepta una duración distinta si el título y el artista coinciden', async () => {
+    const yt = make([
+      entry({ id: 'aaaaaaaaaaa', title: 'Otra canción', channel: 'Quevedo - Topic', duration: 205 }),
+      entry({ id: 'bbbbbbbbbbb', title: 'Quevedo - Punto G (Video Oficial)', channel: 'Quevedo', duration: 228 }),
+    ])
+    expect(await yt.forTrack(apple)).toEqual([])
+    expect(await yt.embedFor(apple)).toEqual(['bbbbbbbbbbb'])
+  })
   it('sin coincidencia clara no devuelve audio', async () => {
     const yt = make([entry({ id: 'aaaaaaaaaaa', title: 'Otra canción', channel: 'Quevedo - Topic', duration: 205 })])
     expect(await yt.forTrack(apple)).toEqual([])

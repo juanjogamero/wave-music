@@ -241,8 +241,23 @@ export function makeYtdlpSearch(exec: typeof run = run, now = () => Date.now(), 
     return found ? playback.resolve(found) : []
   }
   // IDs de vídeo para el reproductor oficial. Hasta tres por si el titular bloquea la inserción de alguno.
+  // Primero la coincidencia estricta (duración ±4 s). Si no hay, una más flexible: mismo título completo y el
+  // artista principal, con la duración como criterio de orden en lugar de filtro.
   async function embedFor(t: Track): Promise<string[]> {
-    return (await candidates(t)).slice(0, 3).map((c) => c.ref).filter((r) => videoRe.test(r))
+    const strict = await candidates(t)
+    if (strict.length || t.source === 'YouTube') return strict.slice(0, 3).map((c) => c.ref).filter((r) => videoRe.test(r))
+    const words = (x: string) => norm(x).split(' ').filter((w) => w.length > 1)
+    const title = words(t.title.replace(/\(.*?\)|\[.*?\]/g, ''))
+    const lead = words(t.artist).slice(0, 1)
+    const wantVariant = t.version === 'variant'
+    const pool = (await find(t.artist + ' ' + t.title, 0)).filter((c) => {
+      const text = norm(c.artist + ' ' + c.title)
+      return title.length > 0 && title.every((w) => text.includes(w)) && lead.every((w) => text.includes(w)) &&
+        (c.version === 'variant') === wantVariant && (!t.seconds || Math.abs(c.seconds - t.seconds) <= 45)
+    })
+    return pool
+      .sort((a, b) => Math.abs(a.seconds - t.seconds) - Math.abs(b.seconds - t.seconds))
+      .slice(0, 3).map((c) => c.ref).filter((r) => videoRe.test(r))
   }
   return { adapter, playback, verify, pipe, forTrack, embedFor }
 }
