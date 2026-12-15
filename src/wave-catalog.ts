@@ -23,14 +23,23 @@ export function groupRecordings(rows: Track[]): RecordingGroup[] {
   }
   return groups
 }
+const baseTitle = (t: Track) => norm(t.title.replace(/\(.*?\)|\[.*?\]/g, ''))
+// Una fila de YouTube que repite una canción ya listada por otro catálogo (con mejor portada y metadatos)
+// es un duplicado: se descarta. La reproducción de la fila conservada busca igualmente el vídeo.
+export function withoutYoutubeDuplicates(rows: Track[]) {
+  const others = rows.filter(t => t.source !== 'YouTube')
+  return rows.filter(t => t.source !== 'YouTube' || !others.some(o =>
+    baseTitle(o) === baseTitle(t) && (nameMatches(o.artist, t.artist) || nameMatches(t.artist, o.artist)) &&
+    Math.abs(o.seconds - t.seconds) <= 6 && isVersion(o) === isVersion(t)))
+}
 export async function searchCatalog(adapters: SearchAdapter[], term: string, offset = 0, clean = false, blocks: string[] = []) {
   const results = await Promise.allSettled(adapters.map(a => a.search(term, offset)))
   const batches = results.flatMap(r => r.status === 'fulfilled' ? [r.value] : [])
   const allowed = (t: Track) => (!clean || t.explicit === false) && !blocks.includes(t.id) &&
     !blocks.some(b => norm(b) === norm(t.artist))
-  const matches = batches.flatMap(b => b.tracks).filter(t => allowed(t) &&
+  const matches = withoutYoutubeDuplicates(batches.flatMap(b => b.tracks).filter(t => allowed(t) &&
     (searchMatches(term,[t.artist,t.title,t.album || '']) || norm(t.genre || '') === norm(term)) &&
-    (!/\bpodcasts?\b/i.test(t.genre || '') || /\bpodcasts?\b/i.test(term)))
+    (!/\bpodcasts?\b/i.test(t.genre || '') || /\bpodcasts?\b/i.test(term))))
   const groups = groupRecordings(matches)
   const score = (t: Track) => 30 * Number(norm(t.artist) === norm(term)) +
     25 * Number(norm(t.title) === norm(term)) + 12 * Number(nameMatches(t.artist,term)) +
