@@ -1,3 +1,4 @@
+import { YouTubeDiscovery } from './YouTubeDiscovery.tsx'
 import { audioResults, asksVersion, nameMatches, searchMatches, type Reference } from './unified.ts'
 import channels from '../scripts/channels.json'
 import { loadIndex, videoId } from './youtube.ts'
@@ -555,7 +556,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
   }, [q, device.recentSearch, s.prefs.private])
   const matchingProfiles = profiles.filter(t => typeof t.name === 'string' && nameMatches(t.name, q))
   const matchingGroups = groups.filter(t => searchMatches(q, [t.name || '', t.artist || '']))
-  const knownArtist = !library && !natural && (['Yan Block', 'JC Reyes', 'Estopa', ...Object.keys(channels)].some(n => norm(n) === norm(q)) || matchingProfiles.some(t => norm(t.name) === norm(q)) || data.some(t => norm(t.artist) === norm(q)))
+  const knownArtist = !library && !natural && (['Yan Block', 'JC Reyes', 'Quevedo', 'Estopa', ...Object.keys(channels)].some(n => norm(n) === norm(q)) || matchingProfiles.some(t => norm(t.name) === norm(q)) || data.some(t => norm(t.artist) === norm(q)))
   const local = s.tracks.filter(
     (t) =>
       natural ||
@@ -875,6 +876,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
                   )}
                 </>
               )}
+              {!personal && audioOnly && !library && !natural && ['Todo','Canciones','Artistas'].includes(kind) && <YouTubeDiscovery key={q} query={q} enabled={s.available.youtube} clean={s.prefs.clean || !device.explicit} blocks={s.prefs.blocks} versions={versions} />}
               {!library && (
                 <div className="flex gap-2">
                   {page > 0 && (
