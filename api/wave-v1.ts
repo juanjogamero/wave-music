@@ -144,7 +144,11 @@ export function waveApi(q: SQL) {
     const t=await loadTrack(body.recordingId), p=await prefs(res.locals.u.id), cfg=await settings(q)
     ensure(allowed(t,p),'Grabación no disponible',404)
     const candidates:Track[]=t.isrc?(await q("select data from wave.tracks where data->>'isrc'=$1 limit 100",[t.isrc])).map(r=>r.data).filter(x=>allowed(x,p)):[]
-    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[]),...(yt?[yt.playback]:[]),...(itunesEnabled()?[itunes.playback]:[])])
+    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[]),...(yt?[yt.playback]:[]),...(itunesEnabled()?[{name:'iTunes' as const,async resolve(t:Track){
+      // Primero la canción entera desde YouTube (si está activo y hay coincidencia); si falla, la preescucha de Apple.
+      const full=yt?await yt.forTrack(t).catch(()=>[] as string[]):[]
+      return [...full,...await itunes.playback.resolve(t)]
+    }}]:[])])
     res.json({...result,territory:'ES',territoryVerified:false,fullPlaybackVerified:false})
   })
   router.get('/discover',async (_req,res) => {

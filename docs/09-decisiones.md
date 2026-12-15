@@ -48,3 +48,7 @@ Con el frontend en GitHub Pages y la API en un VPS, la URL de audio que entrega 
 ## D-IT · catálogo iTunes con preescucha de 30 s · 15 de diciembre de 2026
 
 El propietario pide que aparezcan todos los artistas y canciones como en Spotify y que se puedan reproducir. Se añade iTunes como fuente de catálogo y de preescucha (30 s). Las canciones completas siguen dependiendo de Audius, Jamendo y los demás proveedores. Las preescuchas son material promocional de Apple: no se descargan, no se guardan y siempre se enlaza a la ficha de Apple Music. Se limita a dos peticiones por búsqueda por el límite de Apple (unas 20 por minuto).
+
+### D-IT · audio completo opcional (15 de diciembre de 2026)
+
+Cuando WAVE_YTDLP_SEARCH=1, las pistas de iTunes buscan primero su grabación equivalente en YouTube (misma duración ±4 s, mismo título y artista) y la API entrega ese audio por el proxy firmado; si no hay coincidencia o YouTube rechaza la IP del servidor, se reproduce la preescucha de 30 s. El reproductor ya prueba las URL en orden, así que el cambio es transparente. Sin YouTube accesible desde el servidor, el resultado es solo preescucha.

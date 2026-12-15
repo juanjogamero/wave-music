@@ -6,6 +6,7 @@ import type { ServerResponse } from 'node:http'
 import type { Track } from '../src/model.ts'
 import type { PlaybackProvider } from '../src/audius.ts'
 import type { SearchAdapter } from '../src/wave-catalog.ts'
+import { norm } from '../src/identity.ts'
 
 /*
  * Adaptador PERSONAL de yt-dlp: busca en YouTube y resuelve el audio.
@@ -211,7 +212,30 @@ export function makeYtdlpSearch(exec: typeof run = run, now = () => Date.now(), 
       return [process.env.WAVE_PUBLIC_API_URL ? publicUrl(t.ref) : src.url]
     },
   }
-  return { adapter, playback, verify, pipe }
+  // Para pistas de otro catálogo (iTunes): busca la grabación equivalente en YouTube y devuelve su audio.
+  // Exige duración parecida y que coincidan título y artista. Si no hay coincidencia clara, no devuelve nada.
+  const matched = new Map<string, { until: number; value: Track | null }>()
+  async function forTrack(t: Track): Promise<string[]> {
+    if (t.source === 'YouTube') return playback.resolve(t)
+    const hit = matched.get(t.id)
+    let found = hit && hit.until > now() ? hit.value : undefined
+    if (found === undefined) {
+      const words = (x: string) => norm(x).split(' ').filter((w) => w.length > 1)
+      const title = words(t.title.replace(/\(.*?\)|\[.*?\]/g, ''))
+      const artist = words(t.artist)
+      const wantVariant = t.version === 'variant'
+      const pool = (await find(t.artist + ' ' + t.title, 0)).filter((c) => {
+        const text = norm(c.artist + ' ' + c.title)
+        return (!t.seconds || Math.abs(c.seconds - t.seconds) <= 4) &&
+          title.every((w) => text.includes(w)) && artist.every((w) => text.includes(w)) &&
+          (c.version === 'variant') === wantVariant
+      })
+      found = pool.sort((a, b) => Math.abs(a.seconds - t.seconds) - Math.abs(b.seconds - t.seconds))[0] ?? null
+      remember(matched, t.id, found, 6 * 3600000)
+    }
+    return found ? playback.resolve(found) : []
+  }
+  return { adapter, playback, verify, pipe, forTrack }
 }
 
 let shared: ReturnType<typeof makeYtdlpSearch> | undefined
