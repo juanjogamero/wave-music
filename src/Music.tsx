@@ -465,6 +465,14 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
             },
           ),
         )
+      if (!personal && term.length >= 2 && term.length <= 120)
+        jobs.push(
+          api('v1/search?' + new URLSearchParams({ q: term, offset: String(24 * page) })).then((x) => {
+            if (!active) return
+            add(x.tracks.filter((t: Track) => t.source === 'Jamendo'))
+            if (x.more && x.tracks.some((t: Track) => t.source === 'Jamendo')) nextPage(true)
+          }),
+        )
       if (personal && term.length >= 2)
         jobs.push(
           (async () => {
@@ -552,7 +560,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
       norm([t.title, t.artist, t.album, t.genre, s.prefs.tags[t.id]].join(' ')).includes(norm(q)),
   )
   const sourceRows = library ? local : [...(page === 0 ? local : []), ...data]
-  const base=audioOnly?sourceRows.filter(t=>t.source==='Audius'&&t.free&&t.status!=='unavailable'):sourceRows
+  const base=audioOnly?sourceRows.filter(t=>(t.source==='Audius'||t.source==='Jamendo')&&t.free&&t.status!=='unavailable'):sourceRows
   const tracks = audioResults(
     filter(base, { ...(natural ? r : {}), ...custom }, s),
     natural || library ? '' : q,
@@ -750,11 +758,11 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
                 </div>
               )}
               {kind === 'Artistas' &&
-                !profiles.length &&
+                (!profiles.length || artists.some(t => t.source === 'Jamendo')) &&
                 (artists.length ? (
                   <div className="gallery">
-                    {artists.map((t) => (
-                      <button key={t.artistId} onClick={() => artist(t)}>
+                    {artists.filter(t => !profiles.length || t.source === 'Jamendo').map((t) => (
+                      <button key={t.source + ':' + t.artistId} onClick={() => artist(t)}>
                         <Art t={t} />
                         {t.artist}
                       </button>
@@ -918,7 +926,7 @@ export function Collection({ page }: { page: string }) {
     }
     if (kind === 'artist' && aid) {
       wait(true)
-      api('catalog?source=' + encodeURIComponent(id) + '&artist=' + encodeURIComponent(aid))
+      api(!personal && id === 'Jamendo' ? 'v1/artists/Jamendo/' + encodeURIComponent(aid) + '/tracks' : 'catalog?source=' + encodeURIComponent(id) + '&artist=' + encodeURIComponent(aid))
         .then((x) => set(x.tracks))
         .catch((e) => setFault(e.message))
         .finally(() => wait(false))
