@@ -41,6 +41,7 @@ function PlayBtn({ t, xs, big = false }: { t: Track; xs: Track[]; big?: boolean 
   return (
     <button
       aria-label={(paused ? 'Pausar ' : 'Reproducir ') + t.title}
+      title={t.preview ? 'Preescucha de 30 s' : undefined}
       className={big ? 'btn accent' : 'roundPlay'}
       onClick={() => (current ? p.toggle() : p.start(t, xs))}
     >
@@ -742,7 +743,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                         <Art />
                       )}
                       {t.name}
-                      <small>{t.source === 'MusicBrainz' ? 'Identidad MusicBrainz · metadatos' : t.source === 'Jamendo' ? 'Jamendo · música con licencia abierta' : t.source === 'YouTube' ? 'YouTube · edición personal' : t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
+                      <small>{t.source === 'MusicBrainz' ? 'Identidad MusicBrainz · metadatos' : t.source === 'Jamendo' ? 'Jamendo · música con licencia abierta' : t.source === 'iTunes' ? 'Catálogo de Apple · preescucha de 30 s' : t.source === 'YouTube' ? 'YouTube · edición personal' : t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
                     </a>
                   ))}
                 </div>
@@ -978,7 +979,7 @@ export function Collection({ page }: { page: string }) {
   useEffect(() => {
     let active=true
     setArtistInfo(null);setDiscography([]);setDiscOffset(null);setDiscError(false);setDiscLoading(false)
-    if(kind!=='artist'||!aid||!['Audius','MusicBrainz','Jamendo'].includes(id))return
+    if(kind!=='artist'||!aid||!['Audius','MusicBrainz','Jamendo','iTunes'].includes(id))return
     const base='v1/artists/'+encodeURIComponent(id)+'/'+encodeURIComponent(aid)
     api(base).then(x=>{if(active)setArtistInfo(x)}).catch(()=>{})
     setDiscLoading(true)

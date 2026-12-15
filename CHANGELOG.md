@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin publicar · 15 de diciembre de 2026 (iTunes)
+
+- Se añade api/itunes.ts: búsqueda de canciones, artistas y álbumes en la API pública de iTunes (ES), fichas de artista y álbum con portadas y reproducción de la preescucha oficial de 30 s (previewUrl, solo dominios de Apple). Activo salvo WAVE_ITUNES=0. Las pistas llevan preview=true y la interfaz lo indica. No hay audio completo de este catálogo. Sustituye, por decisión del propietario, la exclusión de iTunes para audio de API_INTEGRATIONS.md. Pruebas con respuestas simuladas; sin comprobar contra Apple desde el entorno de desarrollo.
+
 ## Sin publicar · 15 de diciembre de 2026
 
 - Se añade api/ytdlp-search.ts: búsqueda en YouTube con yt-dlp (ytsearch) y resolución de la URL de audio. Apagado por defecto; se activa con WAVE_YTDLP_SEARCH=1. Es una decisión expresa del propietario para uso personal y local, que prevalece sobre la regla anterior de no extraer audio de YouTube. No se guarda audio ni se persiste la URL firmada. Pruebas unitarias con ejecutor simulado. No se ha podido probar contra YouTube desde el entorno de desarrollo (red sin acceso); queda pendiente la comprobación en la máquina del propietario.

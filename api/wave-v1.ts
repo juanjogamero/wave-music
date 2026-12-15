@@ -13,8 +13,9 @@ import { searchCatalog, type SearchAdapter } from '../src/wave-catalog.ts'
 import { loadLyricsRegistry } from './lyrics.ts'
 import { norm } from '../src/identity.ts'
 import { loadAuthorizedYtdlp } from './authorized-ytdlp.ts'
+import { itunes, itunesEnabled, previewEnabled } from './itunes.ts'
 import { sharedYtdlp, ytdlpSearchEnabled } from './ytdlp-search.ts'
-const provider = z.enum(['Audius','MusicBrainz','Jamendo'])
+const provider = z.enum(['Audius','MusicBrainz','Jamendo','iTunes'])
 const auId = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)
 const page = z.coerce.number().int().min(0).max(2000)
 const allowed = (t: Track,p: Config) => (!p.clean || t.explicit === false) &&
@@ -35,6 +36,10 @@ export function waveApi(q: SQL) {
     if(name==='Jamendo') {
       ensure(authorized.enabled(),'Fuente desactivada',409)
       return {name,id:z.string().regex(/^\d{1,20}$/).parse(rawId)}
+    }
+    if(name==='iTunes') {
+      ensure(itunesEnabled(),'Fuente desactivada',409)
+      return {name,id:z.string().regex(/^\d{1,15}$/).parse(rawId)}
     }
     const id = name === 'Audius' ? auId.parse(rawId) : uuid.parse(rawId)
     const cfg = await settings(q)
@@ -58,6 +63,7 @@ export function waveApi(q: SQL) {
       {name:'MusicBrainz',enabled:!!cfg.musicbrainz,audio:'metadata-only',lyrics:false},
       {name:'Jamendo',enabled:authorized.enabled(),audio:'authorized-ytdlp',lyrics:false},
       {name:'YouTube',enabled:!!yt,audio:'ytdlp-personal',lyrics:false},
+      {name:'iTunes',enabled:itunesEnabled(),audio:'preview-30s',lyrics:false},
       {name:'Audiomack',enabled:false,audio:'disabled-unverified',lyrics:false},
       {name:'Archive',enabled:false,audio:'personal-only',lyrics:false},
     ],lyrics:{mode:'authorized-registry',configured:!!process.env.WAVE_AUTHORIZED_LYRICS_FILE},
@@ -89,6 +95,7 @@ export function waveApi(q: SQL) {
     }})
     if(authorized.enabled())adapters.push(authorized.adapter)
     if(yt)adapters.push(yt.adapter)
+    if(itunesEnabled())adapters.push(itunes.adapter)
     const result = await searchCatalog(adapters,term,offset,p.clean,p.blocks)
     if (adapters.length && result.providers.every(a=>a.status==='error')) throw new Failure(503,'No se pudo consultar el catálogo')
     await saveTracks(q,result.recordings.flatMap(g=>g.alternatives))
@@ -99,19 +106,19 @@ export function waveApi(q: SQL) {
     const p = await prefs(res.locals.u.id)
     const entry=name==='Jamendo'?authorized.artistTracks(id).find(t=>allowed(t,p)):undefined
     if(name==='Jamendo')ensure(entry,'Artista no disponible',404)
-    const profile = name==='Jamendo'?{id,name:entry!.artist}:name === 'Audius' ? await artistProfile(id) : await mbArtistProfile(id)
+    const profile = name==='iTunes'?await itunes.artist(id):name==='Jamendo'?{id,name:entry!.artist}:name === 'Audius' ? await artistProfile(id) : await mbArtistProfile(id)
     ensure(!p.blocks.some(b=>norm(b)===norm(profile.name)),'Artista bloqueado',404)
     res.json({...profile,source:name,identity:'provider-scoped',related:[],relatedStatus:'not-implemented'})
   })
   router.get('/artists/:source/:id/tracks',async (req,res) => {
     const {name,id} = await source(req.params.source,req.params.id), offset=page.parse(req.query.offset||0)
-    const rows = name==='Jamendo'?authorized.artistTracks(id).slice(offset,offset+24):name === 'Audius' ? await artistTracks(id,offset) : await mbArtistTracks(id,offset)
+    const rows = name==='iTunes'?await itunes.artistTracks(id,offset):name==='Jamendo'?authorized.artistTracks(id).slice(offset,offset+24):name === 'Audius' ? await artistTracks(id,offset) : await mbArtistTracks(id,offset)
     const tracks=await saveAllowed(rows,await prefs(res.locals.u.id))
     res.json({tracks,nextOffset:rows.length>=24?offset+24:null,order:name==='Audius'?'date':'provider'})
   })
   router.get('/artists/:source/:id/releases',async (req,res) => {
     const {name,id} = await source(req.params.source,req.params.id), offset=page.parse(req.query.offset||0)
-    const rows = name==='Jamendo'?[]:name==='Audius'?await artistReleases(id,offset):await mbArtistReleases(id,offset)
+    const rows = name==='iTunes'?await itunes.artistReleases(id,offset):name==='Jamendo'?[]:name==='Audius'?await artistReleases(id,offset):await mbArtistReleases(id,offset)
     const p=await prefs(res.locals.u.id)
     const releases=rows.filter((a:{artist:string})=>!p.blocks.some(b=>norm(b)===norm(a.artist))).map((a:object)=>({...a,source:name}))
     res.json({releases,nextOffset:rows.length>=24?offset+24:null})
@@ -119,7 +126,7 @@ export function waveApi(q: SQL) {
   router.get('/releases/:source/:id',async (req,res) => {
     const {name,id} = await source(req.params.source,req.params.id)
     ensure(name!=='Jamendo','Lanzamiento no disponible',404)
-    const release = name==='Audius'?await getSet(id):await mbRelease(id)
+    const release = name==='iTunes'?await itunes.release(id):name==='Audius'?await getSet(id):await mbRelease(id)
     res.json({...release,id,source:name,tracks:await saveAllowed(release.tracks,await prefs(res.locals.u.id))})
   })
   router.get('/recordings/:id',async (req,res) => {
@@ -137,7 +144,24 @@ export function waveApi(q: SQL) {
     const t=await loadTrack(body.recordingId), p=await prefs(res.locals.u.id), cfg=await settings(q)
     ensure(allowed(t,p),'Grabación no disponible',404)
     const candidates:Track[]=t.isrc?(await q("select data from wave.tracks where data->>'isrc'=$1 limit 100",[t.isrc])).map(r=>r.data).filter(x=>allowed(x,p)):[]
-    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[]),...(yt?[yt.playback]:[])])
+    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[]),...(yt?[yt.playback]:[]),...(itunesEnabled()?[{name:'iTunes' as const,async resolve(t:Track){
+      // Siempre canción completa: 1) YouTube con yt-dlp, 2) grabación equivalente en Audius,
+      // 3) la preescucha de 30 s solo si WAVE_ITUNES_PREVIEW=1. Si nada encaja, no hay audio.
+      const full=yt?await yt.forTrack(t).catch(()=>[] as string[]):[]
+      if(full.length)return full
+      if(cfg.audius){
+        const words=(x:string)=>norm(x).split(' ').filter(w=>w.length>1)
+        const title=words(t.title.replace(/\(.*?\)|\[.*?\]/g,'')),artist=words(t.artist)
+        const rows=await audius.search(t.artist+' '+t.title,0).catch(()=>[] as Track[])
+        for(const c of rows.filter(c=>c.free&&(!t.seconds||Math.abs(c.seconds-t.seconds)<=4)&&
+          (c.version==='variant')===(t.version==='variant')&&
+          title.every(w=>norm(c.title).includes(w))&&artist.every(w=>norm(c.artist+' '+c.title).includes(w)))){
+          const urls=await audius.resolve(c).catch(()=>[] as string[])
+          if(urls.length)return urls
+        }
+      }
+      return previewEnabled()?itunes.playback.resolve(t):[]
+    }}]:[])])
     res.json({...result,territory:'ES',territoryVerified:false,fullPlaybackVerified:false})
   })
   router.get('/discover',async (_req,res) => {

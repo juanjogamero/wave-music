@@ -109,3 +109,21 @@ describe('yt-dlp personal', () => {
     })
   })
 })
+
+describe('coincidencia para pistas de iTunes', () => {
+  const apple = { ...mapEntry(entry({ id: 'zzzzzzzzzzz' }))!, source: 'iTunes' as const, ref: '1700', id: 'it1', artist: 'Quevedo', title: 'Punto G', seconds: 205 }
+  const make = (rows: unknown[]) => makeYtdlpSearch((async (_b: string, args: string[]) => ({
+    stdout: args.includes('--no-playlist') ? JSON.stringify({ url: 'https://rr1.googlevideo.com/x' }) : rows.map((r) => JSON.stringify(r)).join('\n'), stderr: '',
+  })) as never)
+  it('elige el vídeo con mismo título, artista y duración parecida', async () => {
+    const yt = make([
+      entry({ id: 'aaaaaaaaaaa', title: 'Punto G (Letra)', channel: 'Fans', duration: 330 }),
+      entry({ id: 'bbbbbbbbbbb', title: 'Punto G', channel: 'Quevedo - Topic', duration: 206 }),
+    ])
+    expect(await yt.forTrack(apple)).toEqual(['https://rr1.googlevideo.com/x'])
+  })
+  it('sin coincidencia clara no devuelve audio', async () => {
+    const yt = make([entry({ id: 'aaaaaaaaaaa', title: 'Otra canción', channel: 'Quevedo - Topic', duration: 205 })])
+    expect(await yt.forTrack(apple)).toEqual([])
+  })
+})
