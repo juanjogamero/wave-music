@@ -56,3 +56,7 @@ Cuando WAVE_YTDLP_SEARCH=1, las pistas de iTunes buscan primero su grabación eq
 ### D-IT · sin preescuchas por defecto (15 de diciembre de 2026)
 
 El propietario no quiere fragmentos de 30 s. Las pistas de iTunes se reproducen enteras desde YouTube (yt-dlp) o, si no, desde una grabación equivalente de Audius (misma duración ±4 s, título y artista). Si no hay ninguna, la API responde que no hay audio. La preescucha solo se usa con WAVE_ITUNES_PREVIEW=1. Sin YouTube accesible desde el servidor, cobertura limitada al catálogo de Audius.
+
+### D-YT · arranque local con yt-dlp (15 de diciembre de 2026)
+
+Desde el VPS YouTube rechaza la IP ("Sign in to confirm you're not a bot"), así que la reproducción completa se ejecuta en el ordenador del propietario. Iniciar-WAVE.cmd e iniciar-wave.sh descargan yt-dlp y crean un .env con WAVE_YTDLP_SEARCH=1 si no existe. WAVE_PUBLIC_API_URL apunta a la propia API local para que el audio pase por el proxy firmado y no dependa de la URL directa. No se añade ninguna medida contra el bloqueo de YouTube.

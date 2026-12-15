@@ -743,7 +743,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                         <Art />
                       )}
                       {t.name}
-                      <small>{t.source === 'MusicBrainz' ? 'Identidad MusicBrainz · metadatos' : t.source === 'Jamendo' ? 'Jamendo · música con licencia abierta' : t.source === 'iTunes' ? 'Catálogo de Apple · preescucha de 30 s' : t.source === 'YouTube' ? 'YouTube · edición personal' : t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
+                      <small>{t.source === 'MusicBrainz' ? 'Identidad MusicBrainz · metadatos' : t.source === 'Jamendo' ? 'Jamendo · música con licencia abierta' : t.source === 'iTunes' ? 'Catálogo de Apple' : t.source === 'YouTube' ? 'YouTube · edición personal' : t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
                     </a>
                   ))}
                 </div>
