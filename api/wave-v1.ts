@@ -14,7 +14,7 @@ import { loadLyricsRegistry } from './lyrics.ts'
 import { norm } from '../src/identity.ts'
 import { loadAuthorizedYtdlp } from './authorized-ytdlp.ts'
 import { itunes, itunesEnabled, previewEnabled } from './itunes.ts'
-import { sharedYtdlp, ytdlpSearchEnabled } from './ytdlp-search.ts'
+import { sharedYtdlp, ytdlpSearchEnabled, youtubeEmbedEnabled } from './ytdlp-search.ts'
 const provider = z.enum(['Audius','MusicBrainz','Jamendo','iTunes'])
 const auId = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)
 const page = z.coerce.number().int().min(0).max(2000)
@@ -25,7 +25,10 @@ export function waveApi(q: SQL) {
   const lyrics = loadLyricsRegistry()
   const authorized = loadAuthorizedYtdlp()
   // Uso personal y local. Apagado salvo WAVE_YTDLP_SEARCH=1. Ver docs/09-decisiones.md (D-YT).
-  const yt = ytdlpSearchEnabled() ? sharedYtdlp() : null
+  const embed = youtubeEmbedEnabled()
+  const yt = ytdlpSearchEnabled() || embed ? sharedYtdlp() : null
+  // Extracción de audio solo con WAVE_YTDLP_SEARCH=1. En modo reproductor oficial, yt solo busca y empareja.
+  const ytAudio = ytdlpSearchEnabled() ? yt : null
   async function prefs(id: string): Promise<Config> {
     const [r] = await q('select prefs from wave.accounts where id=$1',[id])
     ensure(r,'Cuenta desconocida',401)
@@ -62,7 +65,7 @@ export function waveApi(q: SQL) {
       {name:'Audius',enabled:!!cfg.audius,audio:'candidate',lyrics:false},
       {name:'MusicBrainz',enabled:!!cfg.musicbrainz,audio:'metadata-only',lyrics:false},
       {name:'Jamendo',enabled:authorized.enabled(),audio:'authorized-ytdlp',lyrics:false},
-      {name:'YouTube',enabled:!!yt,audio:'ytdlp-personal',lyrics:false},
+      {name:'YouTube',enabled:!!yt,audio:ytAudio?'ytdlp-personal':embed?'youtube-embed':'disabled',lyrics:false},
       {name:'iTunes',enabled:itunesEnabled(),audio:'preview-30s',lyrics:false},
       {name:'Audiomack',enabled:false,audio:'disabled-unverified',lyrics:false},
       {name:'Archive',enabled:false,audio:'personal-only',lyrics:false},
@@ -144,10 +147,10 @@ export function waveApi(q: SQL) {
     const t=await loadTrack(body.recordingId), p=await prefs(res.locals.u.id), cfg=await settings(q)
     ensure(allowed(t,p),'Grabación no disponible',404)
     const candidates:Track[]=t.isrc?(await q("select data from wave.tracks where data->>'isrc'=$1 limit 100",[t.isrc])).map(r=>r.data).filter(x=>allowed(x,p)):[]
-    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[]),...(yt?[yt.playback]:[]),...(itunesEnabled()?[{name:'iTunes' as const,async resolve(t:Track){
+    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[]),...(ytAudio?[ytAudio.playback]:[]),...(itunesEnabled()?[{name:'iTunes' as const,async resolve(t:Track){
       // Siempre canción completa: 1) YouTube con yt-dlp, 2) grabación equivalente en Audius,
       // 3) la preescucha de 30 s solo si WAVE_ITUNES_PREVIEW=1. Si nada encaja, no hay audio.
-      const full=yt?await yt.forTrack(t).catch(()=>[] as string[]):[]
+      const full=ytAudio?await ytAudio.forTrack(t).catch(()=>[] as string[]):[]
       if(full.length)return full
       if(cfg.audius){
         const words=(x:string)=>norm(x).split(' ').filter(w=>w.length>1)
@@ -162,6 +165,9 @@ export function waveApi(q: SQL) {
       }
       return previewEnabled()?itunes.playback.resolve(t):[]
     }}]:[])])
+    // Sin audio directo, el navegador reproduce el vídeo con el IFrame oficial de YouTube.
+    const embeds=embed&&yt&&!result.urls.length?await yt.embedFor(t).catch(()=>[] as string[]):[]
+    if(embeds.length)return res.json({status:'playable',source:'YouTube',urls:[],embeds,territory:'ES',territoryVerified:false,fullPlaybackVerified:false})
     res.json({...result,territory:'ES',territoryVerified:false,fullPlaybackVerified:false})
   })
   router.get('/discover',async (_req,res) => {

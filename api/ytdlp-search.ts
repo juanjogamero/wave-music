@@ -25,6 +25,9 @@ const videoRe = /^[a-zA-Z0-9_-]{11}$/
 const PAGE = 24
 const TOKEN_TTL = 3 * 3600000
 export const ytdlpSearchEnabled = () => process.env.WAVE_YTDLP_SEARCH === '1'
+// Modo reproductor oficial: yt-dlp solo busca (--flat-playlist) y el navegador reproduce el vídeo con el
+// IFrame de YouTube. No se extrae audio ni se retransmite nada, así que no depende de la IP del servidor.
+export const youtubeEmbedEnabled = () => process.env.WAVE_YOUTUBE_EMBED === '1'
 
 const bin = () => process.env.WAVE_YTDLP_BIN || 'yt-dlp'
 // Argumentos extra del propietario para yt-dlp, p. ej. el runtime de JavaScript.
@@ -212,30 +215,36 @@ export function makeYtdlpSearch(exec: typeof run = run, now = () => Date.now(), 
       return [process.env.WAVE_PUBLIC_API_URL ? publicUrl(t.ref) : src.url]
     },
   }
-  // Para pistas de otro catálogo (iTunes): busca la grabación equivalente en YouTube y devuelve su audio.
+  // Para pistas de otro catálogo (iTunes): busca la grabación equivalente en YouTube.
   // Exige duración parecida y que coincidan título y artista. Si no hay coincidencia clara, no devuelve nada.
-  const matched = new Map<string, { until: number; value: Track | null }>()
-  async function forTrack(t: Track): Promise<string[]> {
-    if (t.source === 'YouTube') return playback.resolve(t)
+  const matched = new Map<string, { until: number; value: Track[] }>()
+  async function candidates(t: Track): Promise<Track[]> {
+    if (t.source === 'YouTube') return [t]
     const hit = matched.get(t.id)
-    let found = hit && hit.until > now() ? hit.value : undefined
-    if (found === undefined) {
-      const words = (x: string) => norm(x).split(' ').filter((w) => w.length > 1)
-      const title = words(t.title.replace(/\(.*?\)|\[.*?\]/g, ''))
-      const artist = words(t.artist)
-      const wantVariant = t.version === 'variant'
-      const pool = (await find(t.artist + ' ' + t.title, 0)).filter((c) => {
-        const text = norm(c.artist + ' ' + c.title)
-        return (!t.seconds || Math.abs(c.seconds - t.seconds) <= 4) &&
-          title.every((w) => text.includes(w)) && artist.every((w) => text.includes(w)) &&
-          (c.version === 'variant') === wantVariant
-      })
-      found = pool.sort((a, b) => Math.abs(a.seconds - t.seconds) - Math.abs(b.seconds - t.seconds))[0] ?? null
-      remember(matched, t.id, found, 6 * 3600000)
-    }
+    if (hit && hit.until > now()) return hit.value
+    const words = (x: string) => norm(x).split(' ').filter((w) => w.length > 1)
+    const title = words(t.title.replace(/\(.*?\)|\[.*?\]/g, ''))
+    const artist = words(t.artist)
+    const wantVariant = t.version === 'variant'
+    const pool = (await find(t.artist + ' ' + t.title, 0)).filter((c) => {
+      const text = norm(c.artist + ' ' + c.title)
+      return (!t.seconds || Math.abs(c.seconds - t.seconds) <= 4) &&
+        title.every((w) => text.includes(w)) && artist.every((w) => text.includes(w)) &&
+        (c.version === 'variant') === wantVariant
+    })
+    const found = pool.sort((a, b) => Math.abs(a.seconds - t.seconds) - Math.abs(b.seconds - t.seconds))
+    remember(matched, t.id, found, 6 * 3600000)
+    return found
+  }
+  async function forTrack(t: Track): Promise<string[]> {
+    const [found] = await candidates(t)
     return found ? playback.resolve(found) : []
   }
-  return { adapter, playback, verify, pipe, forTrack }
+  // IDs de vídeo para el reproductor oficial. Hasta tres por si el titular bloquea la inserción de alguno.
+  async function embedFor(t: Track): Promise<string[]> {
+    return (await candidates(t)).slice(0, 3).map((c) => c.ref).filter((r) => videoRe.test(r))
+  }
+  return { adapter, playback, verify, pipe, forTrack, embedFor }
 }
 
 let shared: ReturnType<typeof makeYtdlpSearch> | undefined

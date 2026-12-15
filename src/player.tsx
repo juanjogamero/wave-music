@@ -27,10 +27,11 @@ import { ready, recommend } from './discover.ts'
 import { api, time } from './client.ts'
 import { Art, Icon, Empty } from './ui.tsx'
 import { LyricsPanel } from './LyricsPanel.tsx'
+import { Media } from './media.ts'
 export function useEngine(state: State, alert: (x: string) => void, refresh: () => void, hot: Track[]) {
   const device = useDevice()
   const allowed = (t: Track) => ready(t) && (device.explicit || !t.explicit)
-  const [audio] = useState(() => new Audio())
+  const [audio] = useState(() => new Media())
   const [queue, setQueue] = useState<Track[]>([]),
     [index, setIndex] = useState(-1),
     [playing, setPlaying] = useState(false),
@@ -134,14 +135,16 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     listen.current = crypto.randomUUID()
     session.current = { private: pref.private, mode: pref.mode }
     try {
-      const { urls } = await api<{ urls: string[] }>('v1/playback/resolve', {recordingId:t.id,territory:'ES'})
+      const { urls, embeds = [] } = await api<{ urls: string[]; embeds?: string[] }>('v1/playback/resolve', {recordingId:t.id,territory:'ES'})
+      // Primero el audio directo; si no lo hay, los vídeos de YouTube que devuelve el servidor.
+      const items = [...urls.map((url) => ({ url })), ...embeds.map((video) => ({ video }))]
       if (gen !== generation.current) return
       let i = 0,
         from = 0
       const load = () => {
         if (gen !== generation.current) return
         clearTimeout(heartbeat.current)
-        if (i >= urls.length) {
+        if (i >= items.length) {
           setBusy(false)
           setPlaying(false)
           alert('Audio no disponible. Puedes volver a intentarlo.')
@@ -159,7 +162,9 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
           if (from > 0 && from < audio.duration) audio.currentTime = from
           setLength(audio.duration || t.seconds)
         }
-        audio.src = urls[i - 1]
+        const item = items[i - 1]
+        if ('video' in item) void audio.playVideo(item.video)
+        else audio.src = item.url
         heartbeat.current = window.setTimeout(failed, 25000)
         void audio.play().catch((e) => {
           if (gen !== generation.current || pass !== i) return

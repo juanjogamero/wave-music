@@ -122,6 +122,19 @@ describe('coincidencia para pistas de iTunes', () => {
     ])
     expect(await yt.forTrack(apple)).toEqual(['https://rr1.googlevideo.com/x'])
   })
+  it('devuelve los vídeos candidatos para el reproductor oficial, sin extraer audio', async () => {
+    const calls: string[][] = []
+    const yt = makeYtdlpSearch((async (_b: string, args: string[]) => {
+      calls.push(args)
+      return { stdout: [
+        entry({ id: 'aaaaaaaaaaa', title: 'Punto G (Letra)', channel: 'Fans', duration: 330 }),
+        entry({ id: 'bbbbbbbbbbb', title: 'Punto G', channel: 'Quevedo - Topic', duration: 206 }),
+        entry({ id: 'ccccccccccc', title: 'Punto G', channel: 'Quevedo', duration: 203 }),
+      ].map((r) => JSON.stringify(r)).join('\n'), stderr: '' }
+    }) as never)
+    expect(await yt.embedFor(apple)).toEqual(['bbbbbbbbbbb', 'ccccccccccc'])
+    expect(calls.every((a) => a.includes('--flat-playlist') && !a.includes('--no-playlist'))).toBe(true)
+  })
   it('sin coincidencia clara no devuelve audio', async () => {
     const yt = make([entry({ id: 'aaaaaaaaaaa', title: 'Otra canción', channel: 'Quevedo - Topic', duration: 205 })])
     expect(await yt.forTrack(apple)).toEqual([])
