@@ -209,7 +209,7 @@ export async function action(q: SQL, u: User, key: string, d: any): Promise<any>
       const t = await found(d.track),
         [row] = await q('select prefs from wave.accounts where id=$1', [uid])
       if (row.prefs.private) return
-      ensure(t.free && t.source === 'Audius', 'Fuente no apta')
+      ensure(t.free && (t.source === 'Audius' || (t.source === 'Jamendo' && !!t.licenseUrl)), 'Fuente no apta')
       const seconds = z
         .number()
         .int()
