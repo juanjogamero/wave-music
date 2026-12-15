@@ -1,7 +1,7 @@
-name: Validar relevancia búsqueda familiar
+name: Validar búsqueda familiar YouTube
 on:
   push:
-    branches: [review/family-search-relevance]
+    branches: [review/family-youtube-discovery]
 permissions:
   contents: write
 jobs:
@@ -31,9 +31,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git worktree add --detach /tmp/wave-pages origin/gh-pages
           cp -a dist/. /tmp/wave-pages/familia/
-          node -e "require('fs').writeFileSync('/tmp/wave-pages/familia/review-version.json',JSON.stringify({revision:process.env.GITHUB_SHA,edition:'family-preview',catalog:'partial',audioOnly:true,waveApi:1,jamendoAuthorized:true,liveAuthentication:'pending-user-test',audioPlayback:'synthetic-ui-test-and-server-probe',personalUnchanged:true,searchRelevanceFix:true})+'\n')"
+          node -e "require('fs').writeFileSync('/tmp/wave-pages/familia/review-version.json',JSON.stringify({revision:process.env.GITHUB_SHA,edition:'family-preview',catalog:'partial',audioOnly:true,waveApi:1,jamendoAuthorized:true,liveAuthentication:'pending-user-test',audioPlayback:'synthetic-ui-test-and-server-probe',personalUnchanged:true,searchRelevanceFix:true,youtubeDiscovery:'metadata-only'})+'\n')"
           cd /tmp/wave-pages
           git add -A
           git diff --cached --name-only | awk '!/^familia\// { print; bad=1 } END { exit bad }'
-          git commit -m "Familia: eliminar coincidencias falsas de búsqueda"
-          git push origin HEAD:refs/heads/review/family-search-pages
+          git commit -m "Familia: conectar búsqueda oficial YouTube"
+          git push origin HEAD:refs/heads/review/family-youtube-pages
