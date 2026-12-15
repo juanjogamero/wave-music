@@ -1,4 +1,4 @@
-import { audioResults, asksVersion, type Reference } from './unified.ts'
+import { audioResults, asksVersion, nameMatches, searchMatches, type Reference } from './unified.ts'
 import channels from '../scripts/channels.json'
 import { loadIndex, videoId } from './youtube.ts'
 import { Outside, mixes, mixName, Quick, SearchHistory } from './Extended.tsx'
@@ -553,7 +553,9 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
     const timer = setTimeout(() => rememberQuery(q.slice(0, 150)), 1200)
     return () => clearTimeout(timer)
   }, [q, device.recentSearch, s.prefs.private])
-  const knownArtist = !library && Object.keys(channels).some((n) => norm(n) === norm(q))
+  const matchingProfiles = profiles.filter(t => typeof t.name === 'string' && nameMatches(t.name, q))
+  const matchingGroups = groups.filter(t => searchMatches(q, [t.name || '', t.artist || '']))
+  const knownArtist = !library && !natural && (['Yan Block', 'JC Reyes', 'Estopa', ...Object.keys(channels)].some(n => norm(n) === norm(q)) || matchingProfiles.some(t => norm(t.name) === norm(q)) || data.some(t => norm(t.artist) === norm(q)))
   const local = s.tracks.filter(
     (t) =>
       natural ||
@@ -579,7 +581,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
       !tracks.some((x) => norm(x.artist) === norm(t.artist) && norm(x.title) === norm(t.title)),
   )
   const matches = s.lists.filter((l) => norm(l.name).includes(norm(q)))
-  const artists = [...new Map(tracks.map((t) => [t.artistId, t])).values()].filter((t) => t.artistId)
+  const artists = [...new Map(tracks.map((t) => [t.source + ':' + t.artistId, t])).values()].filter((t) => t.artistId && nameMatches(t.artist, q))
   const albums = [...new Map(tracks.filter((t) => t.album).map((t) => [t.album, t])).values()]
   return (
     <>
@@ -726,9 +728,9 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
                 </p>
               )}
               {natural && <p className="subtle">Reglas activas · {Object.values(r).join(' · ')}</p>}
-              {kind === 'Artistas' && profiles.length > 0 && (
+              {kind === 'Artistas' && matchingProfiles.length > 0 && (
                 <div className="gallery">
-                  {profiles.map((t) => (
+                  {matchingProfiles.map((t) => (
                     <a href={'#artist/Audius/' + t.id} key={t.id}>
                       {t.art?.startsWith('https://') ? (
                         <img className="art" loading="lazy" alt="" src={t.art} />
@@ -742,7 +744,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
               )}
               {['Álbumes', 'Playlists'].includes(kind) && (
                 <div className="gallery">
-                  {groups
+                  {matchingGroups
                     .filter((t) => !!t.album === (kind === 'Álbumes'))
                     .map((t) => (
                       <a href={'#set/' + t.id} key={t.id}>
@@ -758,10 +760,10 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
                 </div>
               )}
               {kind === 'Artistas' &&
-                (!profiles.length || artists.some(t => t.source === 'Jamendo')) &&
+                (!matchingProfiles.length || artists.some(t => t.source === 'Jamendo')) &&
                 (artists.length ? (
                   <div className="gallery">
-                    {artists.filter(t => !profiles.length || t.source === 'Jamendo').map((t) => (
+                    {artists.filter(t => !matchingProfiles.length || t.source === 'Jamendo').map((t) => (
                       <button key={t.source + ':' + t.artistId} onClick={() => artist(t)}>
                         <Art t={t} />
                         {t.artist}
@@ -772,7 +774,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
                   <Empty text="No aparecen artistas en estos resultados." />
                 ))}
               {kind === 'Álbumes' &&
-                !groups.some((x) => x.album) &&
+                !matchingGroups.some((x) => x.album) &&
                 (albums.length ? (
                   <div className="stack">
                     {albums.map((t) => (
@@ -788,7 +790,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
                   <Empty text="Estas pistas no indican un álbum." />
                 ))}
               {kind === 'Playlists' &&
-                (matches.length || !groups.some((x) => !x.album)) &&
+                (matches.length || !matchingGroups.some((x) => !x.album)) &&
                 (matches.length ? (
                   <div className="stack">
                     {matches.map((l) => (
@@ -828,7 +830,7 @@ export function SearchPage({ explore, audioOnly = false }: { explore: boolean; a
                             ? 'No hay coincidencias en tu biblioteca.'
                             : versions
                               ? 'No se encontró audio para esta búsqueda.'
-                              : audioOnly ? 'No encontramos audio disponible de esta canción en las fuentes conectadas.' : 'Sin audio disponible con estos filtros. Puedes incluir versiones y remixes.'
+                              : audioOnly ? (knownArtist ? 'No hay audio disponible de este artista en las fuentes conectadas. No se mostrarán canciones de otros artistas como coincidencias.' : 'No encontramos audio que coincida con esta búsqueda en las fuentes conectadas.') : 'Sin audio disponible con estos filtros. Puedes incluir versiones y remixes.'
                         }
                       />
                     )
