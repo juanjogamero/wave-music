@@ -36,3 +36,11 @@ La última petición sustituye la decisión de mostrar vídeos. Solo se ofrecen 
 ## Corrección de relevancia y cobertura
 
 La búsqueda unificada distingue perfiles de proveedor y referencias externas de catálogo de las pistas con fuente elegible. No se atribuye a un perfil la identidad oficial por mera similitud del nombre. Se consultan fichas comerciales sin incorporar previews, vídeo, audio nuevo ni cambiar el requisito de coste cero. Se prepara el cambio en rama de revisión, sin alterar main, gh-pages, almacenamiento local ni credenciales. Pendiente comprobar compilación y disponibilidad real.
+
+## D-YT · yt-dlp personal con YouTube · 15 de diciembre de 2026
+
+El propietario pide que aparezcan todos los artistas y canciones, sin vídeo, sin pagar y sin Premium, y asume los riesgos por tratarse de un proyecto personal que no se difunde. Se añade un adaptador opcional (WAVE_YTDLP_SEARCH=1) que busca con yt-dlp y devuelve la URL temporal de audio. Sustituye, solo para esta edición personal y mientras esté activado, la exclusión de YouTube para audio. Incumple las condiciones de uso de YouTube y no concede derechos sobre las grabaciones. Si el proyecto se comparte con terceras personas o se publica, debe desactivarse. La URL depende de la IP y de que yt-dlp siga funcionando con YouTube.
+
+### D-YT · modo VPS (15 de diciembre de 2026)
+
+Con el frontend en GitHub Pages y la API en un VPS, la URL de audio que entrega YouTube no sirve al navegador porque está ligada a la IP del servidor. Con WAVE_PUBLIC_API_URL definida, la API retransmite el audio por GET /api/ytdlp/audio/:ref con una firma HMAC de 3 horas emitida por /api/v1/playback/resolve (la clave es aleatoria por proceso). No se guarda audio en disco. YouTube puede rechazar las peticiones desde la IP del VPS; en ese caso la fuente no estará disponible y no se implementan medidas para eludir esa restricción.

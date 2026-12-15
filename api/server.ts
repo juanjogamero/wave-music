@@ -12,6 +12,7 @@ import { connect, saveTracks } from './db.ts'
 import { auth, authenticate, hash, invite, email, ensure, Failure, tid, uuid } from './auth.ts'
 import { action, state, stats } from './library.ts'
 import { waveApi } from './wave-v1.ts'
+import { sharedYtdlp, ytdlpSearchEnabled } from './ytdlp-search.ts'
 import { audius, musicbrainz, resolve, youtube, fullSearch, getSet, artistTracks } from './providers.ts'
 import {
   overview,
@@ -121,6 +122,17 @@ api.post('/auth/:op', limit(12), async (req, res) => {
       (req.get('User-Agent') || 'Navegador').slice(0, 120),
     ),
   )
+})
+// Audio retransmitido para la edición personal con yt-dlp. Un elemento <audio> no puede enviar la
+// cabecera Bearer, así que esta ruta usa una firma HMAC de corta duración emitida por /v1/playback/resolve.
+api.get('/ytdlp/audio/:ref', async (req, res) => {
+  ensure(ytdlpSearchEnabled(), 'Fuente desactivada', 404)
+  const ref = z.string().regex(/^[\w-]{11}$/).parse(req.params.ref)
+  const exp = z.coerce.number().int().parse(req.query.exp)
+  const sig = z.string().regex(/^[a-f0-9]{64}$/).parse(req.query.sig)
+  const yt = sharedYtdlp()
+  ensure(yt.verify(ref, exp, sig), 'Acceso privado', 401)
+  if (!(await yt.pipe(ref, req.get('Range'), res))) throw new Failure(409, 'Audio no disponible para esta grabación')
 })
 api.use(async (req, res, next) => {
   const token = req.get('Authorization')?.match(/^Bearer ([\w-]{43})$/)?.[1]

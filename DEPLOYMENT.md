@@ -113,3 +113,12 @@ privada; **no ejecutes de nuevo el alta inicial ni borres volúmenes**. Haz
 primero copia de seguridad y prueba la imagen fuera de producción. Tras
 instalarla y configurar el registro, comprueba los endpoints autenticados
 de capacidades, búsqueda y resolución, además de la reproducción real.
+
+## yt-dlp personal con YouTube (VPS + Pages)
+
+Solo para uso del propietario. Se activa en el .env del VPS y no toca el frontend.
+
+1. En .env: `WAVE_YTDLP_SEARCH=1`, `WAVE_PUBLIC_API_URL=https://api.tudominio.es/api` y `WAVE_YTDLP_ARGS=--js-runtimes node`.
+2. Reconstruye y reinicia: `docker compose up -d --build`. Mantén actualizada la versión de yt-dlp del Dockerfile: se rompe cuando YouTube cambia.
+3. Comprueba que YouTube responde desde la IP del VPS: `docker compose exec wave /opt/wave-ytdlp/bin/yt-dlp --js-runtimes node --flat-playlist --dump-json "ytsearch2:quevedo"`. Si YouTube rechaza las peticiones desde esa IP, la fuente no funcionará y se deja desactivada (`WAVE_YTDLP_SEARCH=0`).
+4. Comprueba /api/v1/capabilities (necesita sesión): YouTube debe aparecer con enabled=true.
