@@ -20,7 +20,7 @@ try{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers})
   let body:unknown=[]
   if(path==='/api/state')body=data
-  else if(path==='/api/v1/search'){searched=true;body={tracks:[track],more:false}}
+  else if(path==='/api/v1/search'){searched=true;body={tracks:u.searchParams.get('q')==='Yan Block'?[{...track,title:'Yan Block remix',artist:'Otro artista'},{...track,id:'b'.repeat(32),title:'Blockchain for Kenyan farmers',artist:'Yang'}]:[track],more:false}}
   else if(path==='/api/v1/playback/resolve'){assert.deepEqual(route.request().postDataJSON(),{recordingId:track.id,territory:'ES'});resolved=true;body={urls:[origin+'/wave-music/familia/qa.wav']}}
   else if(path==='/api/v1/artists/Jamendo/1234/tracks'){artistViewed=true;body={tracks:[track]}}
   else if(path==='/api/catalog')body={tracks:[]}
@@ -34,5 +34,8 @@ try{
  await page.getByRole('button',{name:artist,exact:true}).first().click()
  await page.getByRole('heading',{name:artist,exact:true}).waitFor({timeout:15000})
  assert(artistViewed)
+ await page.goto(origin+'/wave-music/familia/#search/Yan%20Block')
+ await page.getByText('No hay audio disponible de este artista en las fuentes conectadas.',{exact:false}).waitFor({timeout:15000})
+ assert.equal(await page.getByRole('button',{name:/Reproducir (Yan Block remix|Blockchain)/}).count(),0)
  console.log('Familia: búsqueda v1, resolución, reproducción sintética y perfil Jamendo verificados')
 }finally{await browser.close()}
