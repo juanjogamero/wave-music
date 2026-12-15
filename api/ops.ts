@@ -137,6 +137,7 @@ export async function radar(q: SQL, account?: string) {
     errors = 0
   const recipients = new Set<string>()
   for (const artist of artists) {
+    if (artist.source !== 'Audius' && artist.source !== 'MusicBrainz') continue
     const p = artist.source === 'Audius' ? audius : musicbrainz
     if (p === audius ? !enabled.audius : !enabled.musicbrainz) continue
     try {
