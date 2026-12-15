@@ -121,13 +121,13 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
     const gen = generation.current
     const valid = list.filter(allowed)
     setQueue(valid)
-    setIndex(
+    const idx =
       (at !== undefined && valid[at]?.id === t.id ? at : undefined) ??
-        Math.max(
-          0,
-          valid.findIndex((x) => x.id === t.id),
-        ),
-    )
+      Math.max(
+        0,
+        valid.findIndex((x) => x.id === t.id),
+      )
+    setIndex(idx)
     setProgress(0)
     setLength(t.seconds)
     setBusy(true)
@@ -138,6 +138,9 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
       const { urls, embeds = [] } = await api<{ urls: string[]; embeds?: string[] }>('v1/playback/resolve', {recordingId:t.id,territory:'ES'})
       // Primero el audio directo; si no lo hay, los vídeos de YouTube que devuelve el servidor.
       const items = [...urls.map((url) => ({ url })), ...embeds.map((video) => ({ video }))]
+      // Precalienta en el servidor la siguiente pista de la cola para que arranque antes.
+      const next = valid[idx + 1]
+      if (next) void api('v1/playback/resolve', { recordingId: next.id, territory: 'ES' }).catch(() => {})
       if (gen !== generation.current) return
       let i = 0,
         from = 0

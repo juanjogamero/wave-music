@@ -143,6 +143,14 @@ describe('coincidencia para pistas de iTunes', () => {
     expect(await yt.forTrack(apple)).toEqual([])
     expect(await yt.embedFor(apple)).toEqual(['bbbbbbbbbbb'])
   })
+  it('una pista de YouTube recibe vídeos alternativos por si el sello bloquea la inserción', async () => {
+    const own = { ...mapEntry(entry({ id: 'aaaaaaaaaaa', title: 'Punto G', channel: 'Quevedo', duration: 205 }))!, artist: 'Quevedo', title: 'Punto G', seconds: 205 }
+    const yt = make([
+      entry({ id: 'aaaaaaaaaaa', title: 'Punto G', channel: 'Quevedo', duration: 205 }),
+      entry({ id: 'bbbbbbbbbbb', title: 'Quevedo - Punto G (Letra)', channel: 'Letras', duration: 210 }),
+    ])
+    expect(await yt.embedFor(own)).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb'])
+  })
   it('sin coincidencia clara no devuelve audio', async () => {
     const yt = make([entry({ id: 'aaaaaaaaaaa', title: 'Otra canción', channel: 'Quevedo - Topic', duration: 205 })])
     expect(await yt.forTrack(apple)).toEqual([])
