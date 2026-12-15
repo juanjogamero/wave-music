@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Reproductor de YouTube plegable
+
+- El reproductor incrustado empieza en miniatura (200×200, el mínimo de YouTube) y un botón «Ampliar vídeo» lo agranda; no se oculta.
+- Se solicita calidad baja (`setPlaybackQuality`), sin garantía: YouTube puede ignorarla. Plegar no reduce el consumo de datos.
+
 ## Sin publicar · 15 de diciembre de 2026 (iTunes)
 
 - searchCatalog descarta las filas de YouTube que repiten una canción ya listada por otro catálogo (mismo título base, artista y duración ±6 s, misma versión). Conserva la fila con mejor portada y metadatos; su reproducción busca el vídeo igualmente. Prueba: tests/unit/youtube-duplicates.test.ts.

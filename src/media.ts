@@ -168,7 +168,7 @@ export class Media {
       return
     }
     const slot = document.createElement('div')
-    host.replaceChildren(slot)
+    ;(host.querySelector('.ytStage') ?? host).replaceChildren(slot)
     await new Promise<void>((ready) => {
       this.yt = new YT.Player(slot, {
         width: '100%',
@@ -179,6 +179,7 @@ export class Media {
         events: {
           onReady: () => {
             this.yt.setVolume(Math.round(this.vol * 100))
+            this.lowQuality()
             ready()
           },
           onStateChange: (e: { data: YTState }) => this.change(e.data),
@@ -188,6 +189,14 @@ export class Media {
     })
   }
 
+  /** Mejor esfuerzo: YouTube puede ignorar la petición de calidad. */
+  private lowQuality() {
+    try {
+      this.yt?.setPlaybackQuality?.('small')
+    } catch {
+      /* sin efecto */
+    }
+  }
   private mount() {
     if (!this.host) {
       const h = document.createElement('div')
@@ -195,6 +204,22 @@ export class Media {
       h.setAttribute('role', 'region')
       h.setAttribute('aria-label', 'Reproductor de YouTube')
       h.hidden = true
+      const stage = document.createElement('div')
+      stage.className = 'ytStage'
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'ytToggle'
+      const sync = () => {
+        const big = h.classList.contains('big')
+        b.textContent = big ? 'Reducir' : 'Ampliar vídeo'
+        b.setAttribute('aria-expanded', String(big))
+      }
+      b.onclick = () => {
+        h.classList.toggle('big')
+        sync()
+      }
+      sync()
+      h.append(stage, b)
       document.body.append(h)
       this.host = h
     }
@@ -230,6 +255,7 @@ export class Media {
     }
     if (s === 1) {
       this.ended = false
+      this.lowQuality()
       this.waiter?.ok()
       this.waiter = undefined
       if (!this.timer) this.timer = window.setInterval(() => this.ontimeupdate?.(), 250)
