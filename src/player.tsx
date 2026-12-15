@@ -150,7 +150,13 @@ export function useEngine(state: State, alert: (x: string) => void, refresh: () 
         if (i >= items.length) {
           setBusy(false)
           setPlaying(false)
-          alert('Audio no disponible. Puedes volver a intentarlo.')
+          // 101 y 150: el titular (normalmente un sello) no permite reproducirlo fuera de YouTube.
+          const blocked = [101, 150].includes((audio.error as { code?: number } | null)?.code ?? 0)
+          alert(
+            blocked
+              ? 'Su sello no permite reproducir esta canción fuera de YouTube. Prueba otra versión.'
+              : 'Audio no disponible. Puedes volver a intentarlo.',
+          )
           void api('failure', { reason: 'Audio no disponible' }).catch(() => {})
           return
         }
