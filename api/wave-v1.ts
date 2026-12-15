@@ -13,7 +13,7 @@ import { searchCatalog, type SearchAdapter } from '../src/wave-catalog.ts'
 import { loadLyricsRegistry } from './lyrics.ts'
 import { norm } from '../src/identity.ts'
 import { loadAuthorizedYtdlp } from './authorized-ytdlp.ts'
-import { itunes, itunesEnabled } from './itunes.ts'
+import { itunes, itunesEnabled, previewEnabled } from './itunes.ts'
 import { sharedYtdlp, ytdlpSearchEnabled } from './ytdlp-search.ts'
 const provider = z.enum(['Audius','MusicBrainz','Jamendo','iTunes'])
 const auId = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)
@@ -145,9 +145,22 @@ export function waveApi(q: SQL) {
     ensure(allowed(t,p),'Grabación no disponible',404)
     const candidates:Track[]=t.isrc?(await q("select data from wave.tracks where data->>'isrc'=$1 limit 100",[t.isrc])).map(r=>r.data).filter(x=>allowed(x,p)):[]
     const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[]),...(yt?[yt.playback]:[]),...(itunesEnabled()?[{name:'iTunes' as const,async resolve(t:Track){
-      // Primero la canción entera desde YouTube (si está activo y hay coincidencia); si falla, la preescucha de Apple.
+      // Siempre canción completa: 1) YouTube con yt-dlp, 2) grabación equivalente en Audius,
+      // 3) la preescucha de 30 s solo si WAVE_ITUNES_PREVIEW=1. Si nada encaja, no hay audio.
       const full=yt?await yt.forTrack(t).catch(()=>[] as string[]):[]
-      return [...full,...await itunes.playback.resolve(t)]
+      if(full.length)return full
+      if(cfg.audius){
+        const words=(x:string)=>norm(x).split(' ').filter(w=>w.length>1)
+        const title=words(t.title.replace(/\(.*?\)|\[.*?\]/g,'')),artist=words(t.artist)
+        const rows=await audius.search(t.artist+' '+t.title,0).catch(()=>[] as Track[])
+        for(const c of rows.filter(c=>c.free&&(!t.seconds||Math.abs(c.seconds-t.seconds)<=4)&&
+          (c.version==='variant')===(t.version==='variant')&&
+          title.every(w=>norm(c.title).includes(w))&&artist.every(w=>norm(c.artist+' '+c.title).includes(w)))){
+          const urls=await audius.resolve(c).catch(()=>[] as string[])
+          if(urls.length)return urls
+        }
+      }
+      return previewEnabled()?itunes.playback.resolve(t):[]
     }}]:[])])
     res.json({...result,territory:'ES',territoryVerified:false,fullPlaybackVerified:false})
   })

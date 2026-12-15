@@ -15,13 +15,12 @@ describe('iTunes', () => {
   it('mapea una canción con preescucha reproducible', () => {
     expect(mapSong(song())).toMatchObject({
       source: 'iTunes', ref: '1700', artist: 'Quevedo', title: 'Punto G', seconds: 197, year: 2022,
-      free: true, status: 'playable', preview: true, explicit: false,
+      free: true, status: 'detected', preview: false, explicit: false,
       cover: 'https://is1-ssl.mzstatic.com/a/600x600bb.jpg',
     })
   })
-  it('sin preescucha válida queda como ficha', () => {
-    expect(mapSong(song({ previewUrl: 'https://evil.example/p.m4a' }))).toMatchObject({ free: false, status: 'detected' })
-    expect(mapSong(song({ previewUrl: undefined }))).toMatchObject({ free: false })
+  it('la pista no depende de la preescucha y descarta lo que no es canción', () => {
+    expect(mapSong(song({ previewUrl: undefined }))).toMatchObject({ free: true })
     expect(mapSong({ wrapperType: 'artist' })).toBeUndefined()
   })
   it('solo acepta audio de dominios de Apple', () => {

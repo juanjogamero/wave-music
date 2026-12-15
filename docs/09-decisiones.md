@@ -52,3 +52,7 @@ El propietario pide que aparezcan todos los artistas y canciones como en Spotify
 ### D-IT · audio completo opcional (15 de diciembre de 2026)
 
 Cuando WAVE_YTDLP_SEARCH=1, las pistas de iTunes buscan primero su grabación equivalente en YouTube (misma duración ±4 s, mismo título y artista) y la API entrega ese audio por el proxy firmado; si no hay coincidencia o YouTube rechaza la IP del servidor, se reproduce la preescucha de 30 s. El reproductor ya prueba las URL en orden, así que el cambio es transparente. Sin YouTube accesible desde el servidor, el resultado es solo preescucha.
+
+### D-IT · sin preescuchas por defecto (15 de diciembre de 2026)
+
+El propietario no quiere fragmentos de 30 s. Las pistas de iTunes se reproducen enteras desde YouTube (yt-dlp) o, si no, desde una grabación equivalente de Audius (misma duración ±4 s, título y artista). Si no hay ninguna, la API responde que no hay audio. La preescucha solo se usa con WAVE_ITUNES_PREVIEW=1. Sin YouTube accesible desde el servidor, cobertura limitada al catálogo de Audius.

@@ -12,6 +12,8 @@ import { remote } from '../src/audius.ts'
 const base = 'https://itunes.apple.com/'
 const PAGE = 24
 const MAX = 200
+// La preescucha de 30 s solo se usa si el propietario la pide expresamente (WAVE_ITUNES_PREVIEW=1).
+export const previewEnabled = () => process.env.WAVE_ITUNES_PREVIEW === '1'
 export const itunesEnabled = () => process.env.WAVE_ITUNES !== '0'
 const key = (id: string | number) => createHash('sha256').update('i|' + id).digest('hex').slice(0, 32)
 const art = (u: unknown) =>
@@ -40,7 +42,6 @@ export function mapSong(x: any): Track | undefined {
   if (x?.wrapperType !== 'track' || x.kind !== 'song' || !x.trackId || !x.trackName || !x.artistName) return
   const date = typeof x.releaseDate === 'string' ? x.releaseDate.slice(0, 10) : ''
   const cover = art(x.artworkUrl100)
-  const hasAudio = previewHost(x.previewUrl)
   return {
     source: 'iTunes',
     id: key(x.trackId),
@@ -56,10 +57,11 @@ export function mapSong(x: any): Track | undefined {
     date,
     explicit: x.trackExplicitness === 'explicit' ? true : x.trackExplicitness === 'notExplicit' ? false : undefined,
     link: appleLink(x.trackViewUrl),
-    status: hasAudio ? 'playable' : 'detected',
+    // El audio completo se busca al reproducir (YouTube u otros proveedores), no viene de Apple.
+    status: 'detected',
     territory: 'ES',
-    free: hasAudio,
-    preview: true,
+    free: true,
+    preview: previewEnabled(),
     thumb: cover,
     cover,
   }
