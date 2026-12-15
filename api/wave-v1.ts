@@ -12,7 +12,8 @@ import { recommend } from '../src/discover.ts'
 import { searchCatalog, type SearchAdapter } from '../src/wave-catalog.ts'
 import { loadLyricsRegistry } from './lyrics.ts'
 import { norm } from '../src/identity.ts'
-const provider = z.enum(['Audius','MusicBrainz'])
+import { loadAuthorizedYtdlp } from './authorized-ytdlp.ts'
+const provider = z.enum(['Audius','MusicBrainz','Jamendo'])
 const auId = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)
 const page = z.coerce.number().int().min(0).max(2000)
 const allowed = (t: Track,p: Config) => (!p.clean || t.explicit === false) &&
@@ -20,6 +21,7 @@ const allowed = (t: Track,p: Config) => (!p.clean || t.explicit === false) &&
 export function waveApi(q: SQL) {
   const router = Router()
   const lyrics = loadLyricsRegistry()
+  const authorized = loadAuthorizedYtdlp()
   async function prefs(id: string): Promise<Config> {
     const [r] = await q('select prefs from wave.accounts where id=$1',[id])
     ensure(r,'Cuenta desconocida',401)
@@ -27,6 +29,10 @@ export function waveApi(q: SQL) {
   }
   async function source(raw: unknown, rawId: unknown) {
     const name = provider.parse(raw)
+    if(name==='Jamendo') {
+      ensure(authorized.enabled(),'Fuente desactivada',409)
+      return {name,id:z.string().regex(/^\d{1,20}$/).parse(rawId)}
+    }
     const id = name === 'Audius' ? auId.parse(rawId) : uuid.parse(rawId)
     const cfg = await settings(q)
     ensure(cfg[name.toLowerCase()],'Fuente desactivada',409)
@@ -47,7 +53,8 @@ export function waveApi(q: SQL) {
     res.json({version:1,territory:'ES',providers:[
       {name:'Audius',enabled:!!cfg.audius,audio:'candidate',lyrics:false},
       {name:'MusicBrainz',enabled:!!cfg.musicbrainz,audio:'metadata-only',lyrics:false},
-      {name:'Audiomack',enabled:false,audio:'embedded-pilot-personal',lyrics:false},
+      {name:'Jamendo',enabled:authorized.enabled(),audio:'authorized-ytdlp',lyrics:false},
+      {name:'Audiomack',enabled:false,audio:'disabled-unverified',lyrics:false},
       {name:'Archive',enabled:false,audio:'personal-only',lyrics:false},
     ],lyrics:{mode:'authorized-registry',configured:!!process.env.WAVE_AUTHORIZED_LYRICS_FILE},
       catalogValidated:false, nativeTransport:true})
@@ -76,6 +83,7 @@ export function waveApi(q: SQL) {
       const releases = c.status === 'fulfilled' ? c.value.map((x: {id:string;name:string;artist:string;album:boolean})=>({...x,source:'MusicBrainz' as const})) : []
       return {tracks,artists,releases,more:[tracks,artists,releases].some(x=>x.length>=24),partial:a.status==='rejected'||b.status==='rejected'||c.status==='rejected'}
     }})
+    if(authorized.enabled())adapters.push(authorized.adapter)
     const result = await searchCatalog(adapters,term,offset,p.clean,p.blocks)
     if (adapters.length && result.providers.every(a=>a.status==='error')) throw new Failure(503,'No se pudo consultar el catálogo')
     await saveTracks(q,result.recordings.flatMap(g=>g.alternatives))
@@ -84,25 +92,28 @@ export function waveApi(q: SQL) {
   router.get('/artists/:source/:id',async (req,res) => {
     const {name,id} = await source(req.params.source,req.params.id)
     const p = await prefs(res.locals.u.id)
-    const profile = name === 'Audius' ? await artistProfile(id) : await mbArtistProfile(id)
+    const entry=name==='Jamendo'?authorized.artistTracks(id).find(t=>allowed(t,p)):undefined
+    if(name==='Jamendo')ensure(entry,'Artista no disponible',404)
+    const profile = name==='Jamendo'?{id,name:entry!.artist}:name === 'Audius' ? await artistProfile(id) : await mbArtistProfile(id)
     ensure(!p.blocks.some(b=>norm(b)===norm(profile.name)),'Artista bloqueado',404)
     res.json({...profile,source:name,identity:'provider-scoped',related:[],relatedStatus:'not-implemented'})
   })
   router.get('/artists/:source/:id/tracks',async (req,res) => {
     const {name,id} = await source(req.params.source,req.params.id), offset=page.parse(req.query.offset||0)
-    const rows = name === 'Audius' ? await artistTracks(id,offset) : await mbArtistTracks(id,offset)
+    const rows = name==='Jamendo'?authorized.artistTracks(id).slice(offset,offset+24):name === 'Audius' ? await artistTracks(id,offset) : await mbArtistTracks(id,offset)
     const tracks=await saveAllowed(rows,await prefs(res.locals.u.id))
     res.json({tracks,nextOffset:rows.length>=24?offset+24:null,order:name==='Audius'?'date':'provider'})
   })
   router.get('/artists/:source/:id/releases',async (req,res) => {
     const {name,id} = await source(req.params.source,req.params.id), offset=page.parse(req.query.offset||0)
-    const rows = name==='Audius'?await artistReleases(id,offset):await mbArtistReleases(id,offset)
+    const rows = name==='Jamendo'?[]:name==='Audius'?await artistReleases(id,offset):await mbArtistReleases(id,offset)
     const p=await prefs(res.locals.u.id)
     const releases=rows.filter((a:{artist:string})=>!p.blocks.some(b=>norm(b)===norm(a.artist))).map((a:object)=>({...a,source:name}))
     res.json({releases,nextOffset:rows.length>=24?offset+24:null})
   })
   router.get('/releases/:source/:id',async (req,res) => {
     const {name,id} = await source(req.params.source,req.params.id)
+    ensure(name!=='Jamendo','Lanzamiento no disponible',404)
     const release = name==='Audius'?await getSet(id):await mbRelease(id)
     res.json({...release,id,source:name,tracks:await saveAllowed(release.tracks,await prefs(res.locals.u.id))})
   })
@@ -121,7 +132,7 @@ export function waveApi(q: SQL) {
     const t=await loadTrack(body.recordingId), p=await prefs(res.locals.u.id), cfg=await settings(q)
     ensure(allowed(t,p),'Grabación no disponible',404)
     const candidates:Track[]=t.isrc?(await q("select data from wave.tracks where data->>'isrc'=$1 limit 100",[t.isrc])).map(r=>r.data).filter(x=>allowed(x,p)):[]
-    const result=await resolve(t,candidates,cfg.audius?[audius]:[])
+    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[])])
     res.json({...result,territory:'ES',territoryVerified:false,fullPlaybackVerified:false})
   })
   router.get('/discover',async (_req,res) => {
