@@ -1,0 +1,24 @@
+name: Verificar yt-dlp autorizado
+on:
+  push:
+    branches: [review/authorized-ytdlp-test]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci && npm test && npm run build
+      - run: python -m pip install --no-deps yt-dlp==2026.12.12 && yt-dlp --version
+      - run: node scripts/check-ytdlp-live.ts
+      - run: npx playwright install --with-deps chromium && node scripts/check-openmusic-live.ts
+      - run: docker build -t wave-ytdlp-qa . && docker run --rm --entrypoint /opt/wave-ytdlp/bin/yt-dlp wave-ytdlp-qa --version
