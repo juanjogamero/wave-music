@@ -742,7 +742,7 @@ export function SearchPage({ explore }: { explore: boolean }) {
                         <Art />
                       )}
                       {t.name}
-                      <small>{t.source === 'MusicBrainz' ? 'Identidad MusicBrainz · metadatos' : t.source === 'Jamendo' ? 'Jamendo · música con licencia abierta' : t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
+                      <small>{t.source === 'MusicBrainz' ? 'Identidad MusicBrainz · metadatos' : t.source === 'Jamendo' ? 'Jamendo · música con licencia abierta' : t.source === 'YouTube' ? 'YouTube · edición personal' : t.verified ? 'Perfil verificado en Audius' : 'Perfil de Audius'}</small>
                     </a>
                   ))}
                 </div>

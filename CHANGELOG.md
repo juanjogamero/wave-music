@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin publicar · 15 de diciembre de 2026
+
+- Se añade api/ytdlp-search.ts: búsqueda en YouTube con yt-dlp (ytsearch) y resolución de la URL de audio. Apagado por defecto; se activa con WAVE_YTDLP_SEARCH=1. Es una decisión expresa del propietario para uso personal y local, que prevalece sobre la regla anterior de no extraer audio de YouTube. No se guarda audio ni se persiste la URL firmada. Pruebas unitarias con ejecutor simulado. No se ha podido probar contra YouTube desde el entorno de desarrollo (red sin acceso); queda pendiente la comprobación en la máquina del propietario.
+
 ## 0.1.0 · 14 de diciembre de 2026
 
 - Se recuperó el DOCX original tras fallar la primera transferencia. Se cotejaron 16 páginas. Se dio prioridad a las últimas decisiones de proveedor y al encargo de construir software ejecutable.

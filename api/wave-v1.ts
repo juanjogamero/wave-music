@@ -13,6 +13,7 @@ import { searchCatalog, type SearchAdapter } from '../src/wave-catalog.ts'
 import { loadLyricsRegistry } from './lyrics.ts'
 import { norm } from '../src/identity.ts'
 import { loadAuthorizedYtdlp } from './authorized-ytdlp.ts'
+import { sharedYtdlp, ytdlpSearchEnabled } from './ytdlp-search.ts'
 const provider = z.enum(['Audius','MusicBrainz','Jamendo'])
 const auId = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/)
 const page = z.coerce.number().int().min(0).max(2000)
@@ -22,6 +23,8 @@ export function waveApi(q: SQL) {
   const router = Router()
   const lyrics = loadLyricsRegistry()
   const authorized = loadAuthorizedYtdlp()
+  // Uso personal y local. Apagado salvo WAVE_YTDLP_SEARCH=1. Ver docs/09-decisiones.md (D-YT).
+  const yt = ytdlpSearchEnabled() ? sharedYtdlp() : null
   async function prefs(id: string): Promise<Config> {
     const [r] = await q('select prefs from wave.accounts where id=$1',[id])
     ensure(r,'Cuenta desconocida',401)
@@ -54,6 +57,7 @@ export function waveApi(q: SQL) {
       {name:'Audius',enabled:!!cfg.audius,audio:'candidate',lyrics:false},
       {name:'MusicBrainz',enabled:!!cfg.musicbrainz,audio:'metadata-only',lyrics:false},
       {name:'Jamendo',enabled:authorized.enabled(),audio:'authorized-ytdlp',lyrics:false},
+      {name:'YouTube',enabled:!!yt,audio:'ytdlp-personal',lyrics:false},
       {name:'Audiomack',enabled:false,audio:'disabled-unverified',lyrics:false},
       {name:'Archive',enabled:false,audio:'personal-only',lyrics:false},
     ],lyrics:{mode:'authorized-registry',configured:!!process.env.WAVE_AUTHORIZED_LYRICS_FILE},
@@ -84,6 +88,7 @@ export function waveApi(q: SQL) {
       return {tracks,artists,releases,more:[tracks,artists,releases].some(x=>x.length>=24),partial:a.status==='rejected'||b.status==='rejected'||c.status==='rejected'}
     }})
     if(authorized.enabled())adapters.push(authorized.adapter)
+    if(yt)adapters.push(yt.adapter)
     const result = await searchCatalog(adapters,term,offset,p.clean,p.blocks)
     if (adapters.length && result.providers.every(a=>a.status==='error')) throw new Failure(503,'No se pudo consultar el catálogo')
     await saveTracks(q,result.recordings.flatMap(g=>g.alternatives))
@@ -132,7 +137,7 @@ export function waveApi(q: SQL) {
     const t=await loadTrack(body.recordingId), p=await prefs(res.locals.u.id), cfg=await settings(q)
     ensure(allowed(t,p),'Grabación no disponible',404)
     const candidates:Track[]=t.isrc?(await q("select data from wave.tracks where data->>'isrc'=$1 limit 100",[t.isrc])).map(r=>r.data).filter(x=>allowed(x,p)):[]
-    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[])])
+    const result=await resolve(t,candidates,[...(cfg.audius?[audius]:[]),...(authorized.enabled()?[authorized.playback]:[]),...(yt?[yt.playback]:[])])
     res.json({...result,territory:'ES',territoryVerified:false,fullPlaybackVerified:false})
   })
   router.get('/discover',async (_req,res) => {
