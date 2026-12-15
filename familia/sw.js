@@ -1,5 +1,5 @@
-const scope=self.registration.scope,key='wave-'+scope+'-',version=key+'netfirst-3e96432bcbd2'
-const files=["./apple.png","./catalogo-preview.html","./index.html","./manifest.webmanifest","./mark.svg","./maskable.png","./wave-192.png","./wave-512.png","./assets/Account-BT1azyzM.js","./assets/Admin-B93RbURm.js","./assets/Community-CTuY8tUA.js","./assets/Studio-gBT3KqNR.js","./assets/analysis.worker-yg48l-De.js","./assets/drag-measure-DnkylfQi.js","./assets/index-CggqTMB2.js","./assets/index-D5rBrtQU.css","./assets/inter-latin-wght-normal-B-_oQOMI.woff2","./assets/layout-fetched-CX26XfHa.js","./assets/measure-N3950g2D.js"];
+const scope=self.registration.scope,key='wave-'+scope+'-',version=key+'netfirst-263133129b9c'
+const files=["./apple.png","./catalogo-preview.html","./index.html","./manifest.webmanifest","./mark.svg","./maskable.png","./wave-192.png","./wave-512.png","./assets/Account-BpfODjAu.js","./assets/Admin-CO_-_xKP.js","./assets/Community-B8whNlsw.js","./assets/Studio-BQPvlJJJ.js","./assets/analysis.worker-yg48l-De.js","./assets/drag-measure-DgKKYCO4.js","./assets/index-CAGlh_Ov.js","./assets/index-D5rBrtQU.css","./assets/inter-latin-wght-normal-B-_oQOMI.woff2","./assets/layout-fetched-DftK9BnO.js","./assets/measure-Bbz0gZad.js"];
 const root=new URL(scope).pathname
 const personal=root==='/wave-music/familia/'
 const ownPage=url=>url.origin===self.location.origin&&(url.pathname===root||url.pathname===root+'index.html')
