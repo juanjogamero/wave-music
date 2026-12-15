@@ -1,0 +1,39 @@
+name: Validar integración familiar WAVE v1
+on:
+  push:
+    branches: [review/family-ytdlp-v1]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Compilar exclusivamente edición familiar
+        run: BASE_PATH=/wave-music/familia/ VITE_API_BASE=https://wave-api.depofibra.es/api npm run build
+      - run: BASE_PATH=/wave-music/familia/ node scripts/check-pages.ts
+      - name: Probar búsqueda y reproducción en navegador aislado
+        run: |
+          npx playwright install --with-deps chromium
+          BASE_PATH=/wave-music/familia/ npx vite preview --host 127.0.0.1 --port 4173 --strictPort >/tmp/wave-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/wave-music/familia/ >/dev/null && break; sleep 1; done
+          node scripts/check-family-ytdlp.ts
+      - name: Preparar candidato sin modificar Pages publicado
+        run: |
+          git fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git worktree add --detach /tmp/wave-pages origin/gh-pages
+          cp -a dist/. /tmp/wave-pages/familia/
+          node -e "require('fs').writeFileSync('/tmp/wave-pages/familia/review-version.json',JSON.stringify({revision:process.env.GITHUB_SHA,edition:'family-preview',catalog:'partial',audioOnly:true,waveApi:1,jamendoAuthorized:true,liveAuthentication:'pending-user-test',audioPlayback:'synthetic-ui-test-and-server-probe',personalUnchanged:true})+'\n')"
+          cd /tmp/wave-pages
+          git add -A
+          git diff --cached --name-only | awk '!/^familia\// { print; bad=1 } END { exit bad }'
+          git commit -m "Familia: conectar catálogo Jamendo autorizado con API v1"
+          git push origin HEAD:refs/heads/review/family-ytdlp-pages
